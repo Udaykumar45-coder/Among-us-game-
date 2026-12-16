@@ -1,0 +1,6 @@
+{
+  "name": "Space Mates",
+  "description": "Multiplayer sci-fi social deduction game where crewmates complete ship maintenance tasks, call emergency meetings, and uncover the impostor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

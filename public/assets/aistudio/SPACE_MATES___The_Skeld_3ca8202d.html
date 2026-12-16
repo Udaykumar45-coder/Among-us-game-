@@ -1,0 +1,1772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SPACE MATES — The Skeld</title>
+<style>
+:root{
+  --bg:#060c14;--panel:#0e1928ee;--line:#29415e;--cyan:#5de3e8;--text:#eff7ff;
+  --red:#e53935;--green:#43a047;--gold:#ffe58a;
+}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#04080f;color:var(--text);font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+#app{position:relative;width:100%;height:100%;display:flex;flex-direction:column}
+#rotateOverlay{
+  position:fixed;inset:0;z-index:999;background:radial-gradient(circle at center,#112238,#04080f 75%);
+  display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px;
+}
+#rotateOverlay .phone-icon{
+  font-size:58px;animation:rotatePhone 1.8s ease-in-out infinite;
+}
+@keyframes rotatePhone{
+  0%,20%{transform:rotate(0deg)}
+  50%,80%{transform:rotate(90deg)}
+  100%{transform:rotate(0deg)}
+}
+@media (orientation:portrait){
+  #rotateOverlay{display:flex}
+}
+#gameContainer{position:relative;flex:1;width:100%;height:100%;overflow:hidden;background:#03070d}
+canvas#game{display:block;width:100%;height:100%;touch-action:none}
+
+/* Top HUD (matches screenshots) */
+#topHud{
+  position:absolute;top:10px;left:12px;right:12px;pointer-events:none;
+  display:flex;justify-content:space-between;align-items:flex-start;gap:10px;z-index:20;
+}
+.hud-left{display:flex;flex-direction:column;gap:8px;pointer-events:auto;max-width:340px;width:44%}
+.task-bar-wrap{
+  background:#1c2530dd;border:2px solid #4d6278;border-radius:4px;padding:3px;
+  box-shadow:0 4px 12px #0008;position:relative;
+}
+.task-bar-label{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;
+  padding:0 8px;font-size:11px;font-weight:800;letter-spacing:.6px;color:#fff;text-shadow:0 1px 2px #000;
+}
+.task-bar-fill{
+  height:18px;width:0%;background:linear-gradient(90deg,#2e8b3c,#49c958);border-radius:2px;
+  transition:width .35s ease;
+}
+.hud-pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pill{
+  background:#111f33dd;border:1px solid #35516e;color:#d6e9ff;padding:4px 10px;border-radius:999px;
+  font-size:11px;font-weight:700;letter-spacing:.5px;backdrop-filter:blur(4px);
+}
+.pill.impostor{border-color:#d94854;color:#ff8f98;background:#3a1118dd}
+.pill.crew{border-color:#38a3b8;color:#89f0ff}
+.pill.room{color:var(--gold);border-color:#7d6b32}
+
+.hud-right{display:flex;gap:8px;pointer-events:auto;align-items:center}
+.icon-btn{
+  width:40px;height:40px;border-radius:50%;border:2px solid #56708a;background:#162436dd;
+  color:#eff7ff;font-size:18px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;box-shadow:0 4px 10px #0007;transition:transform .12s,background .15s;
+}
+.icon-btn:active{transform:scale(.92)}
+.info-btn{
+  background:linear-gradient(135deg,#1cb5e0,#2962ff);border:none;border-radius:10px;
+  padding:8px 14px;color:#fff;font-weight:800;font-size:13px;cursor:pointer;
+  box-shadow:0 4px 12px #0007;
+}
+
+/* Task list floating box */
+#taskChecklist{
+  position:absolute;top:76px;left:12px;width:220px;background:#0e1928cc;
+  border:1px solid #35516e;border-radius:10px;padding:8px 10px;font-size:12px;
+  pointer-events:none;z-index:15;backdrop-filter:blur(4px);
+}
+#taskChecklist h4{margin:0 0 5px;font-size:11px;text-transform:uppercase;color:#8fb3d4;letter-spacing:1px}
+.t-item{padding:2px 0;color:#d5e6f8;display:flex;align-items:center;gap:6px}
+.t-item.done{color:#6de07d;text-decoration:line-through;opacity:.75}
+
+/* Bottom Controls: Virtual Joystick (left) + Action Buttons (right) */
+#bottomHud{
+  position:absolute;bottom:14px;left:14px;right:14px;pointer-events:none;
+  display:flex;justify-content:space-between;align-items:flex-end;z-index:20;
+}
+#joystickZone{
+  width:124px;height:124px;position:relative;pointer-events:auto;touch-action:none;
+}
+#joystickBase{
+  width:108px;height:108px;border-radius:50%;border:3px solid rgba(255,215,64,.65);
+  background:rgba(20,30,44,.38);position:absolute;left:8px;top:8px;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(0,0,0,.45);
+}
+#joystickKnob{
+  width:46px;height:46px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,rgba(255,230,110,.95),rgba(204,152,20,.85));
+  border:2px solid #fff6;box-shadow:0 4px 10px #0008;transform:translate(0,0);
+}
+.action-cluster{
+  display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto;max-width:65%;
+}
+.act-btn{
+  width:68px;height:68px;border-radius:16px;border:2px solid #6b849e;background:#162436e0;
+  color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;font-weight:800;font-size:10px;letter-spacing:.5px;cursor:pointer;position:relative;
+  box-shadow:0 6px 16px #0008;transition:transform .1s,opacity .15s,border-color .15s;
+}
+.act-btn svg{width:28px;height:28px}
+.act-btn:active{transform:scale(.93)}
+.act-btn.disabled{opacity:.32;pointer-events:none}
+.act-btn.ready{border-color:#ffe58a;box-shadow:0 0 16px rgba(255,229,138,.45)}
+.act-btn.kill-btn{border-color:#ff5252;background:#401218e0}
+.act-btn.sabotage-btn{border-color:#ff5252;background:#3a1319e0}
+.act-btn.report-btn{border-color:#ff8a65;background:#3b1f14e0}
+.act-btn.use-btn{border-color:#5de3e8;background:#103447e0}
+.cd-badge{
+  position:absolute;inset:0;background:rgba(0,0,0,.62);border-radius:14px;
+  display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#fff;
+}
+
+/* Modals / Overlays */
+.modal-backdrop{
+  position:absolute;inset:0;background:rgba(4,9,16,.78);backdrop-filter:blur(5px);
+  display:flex;align-items:center;justify-content:center;z-index:40;padding:14px;
+}
+.modal-backdrop.hidden{display:none}
+.modal-card{
+  background:linear-gradient(180deg,#132238,#0c1727);border:2px solid #355475;border-radius:18px;
+  padding:18px;width:100%;max-width:460px;max-height:90vh;overflow-y:auto;
+  box-shadow:0 20px 50px #000a;color:var(--text);
+}
+.modal-card.wide{max-width:720px}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.modal-header h2,.modal-header h3{margin:0;color:var(--cyan);letter-spacing:1px}
+.close-x{
+  width:32px;height:32px;border-radius:50%;border:1px solid #496684;background:#1b2e46;
+  color:#fff;font-size:16px;font-weight:800;cursor:pointer;
+}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+input,select,button.ui-btn{
+  border-radius:10px;border:1px solid #3b5a7a;padding:10px 12px;background:#091423;color:#fff;font:inherit;
+}
+input{flex:1;min-width:120px}
+button.ui-btn{background:#185875;border-color:#2b8aa8;font-weight:700;cursor:pointer}
+button.ui-btn.primary{background:linear-gradient(135deg,#1b88a8,#16537e);border-color:#5de3e8}
+button.ui-btn.danger{background:#8b2635;border-color:#c94a5d}
+button.ui-btn.secondary{background:#22354d;border-color:#445f80}
+button.ui-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* Lobby Player List */
+#playersList{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px}
+.p-chip{
+  display:flex;align-items:center;gap:8px;background:#0a1524;border:1px solid #2a4461;
+  padding:6px 10px;border-radius:10px;font-size:13px;font-weight:600;
+}
+.p-dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+#chatlog{height:120px;overflow-y:auto;background:#07111e;border:1px solid #243b55;border-radius:10px;padding:8px;font-size:13px;line-height:1.45}
+
+/* Voting Tablet UI */
+.vote-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:10px 0}
+.vote-card{
+  background:#1b2c42;border:2px solid #3c5878;border-radius:12px;padding:10px;
+  display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:.15s;
+}
+.vote-card:hover{border-color:#5de3e8;background:#223752}
+.vote-card.dead{opacity:.42;pointer-events:none;background:#141a24}
+.vote-card.selected{border-color:#ffe58a;background:#2f3a2a}
+
+/* Sabotage Map Overlay (matches 1000436343.jpg) */
+.sab-map-box{position:relative;width:100%;aspect-ratio:16/9;background:#09131ecc;border:2px solid #5c272c;border-radius:12px;overflow:hidden}
+canvas#sabCanvas{width:100%;height:100%;display:block;cursor:pointer}
+
+/* Dramatic Event Banner (Emergency / Body Reported / Role Reveal) */
+#eventBanner{
+  position:absolute;inset:0;background:rgba(0,0,0,.78);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;z-index:55;pointer-events:none;
+  opacity:0;transition:opacity .25s ease;
+}
+#eventBanner.show{opacity:1}
+#eventBanner h1{font-size:clamp(28px,6vw,54px);margin:0;letter-spacing:4px;text-transform:uppercase;text-shadow:0 4px 24px #000}
+#eventBanner p{font-size:16px;color:#d6e9ff;margin:8px 0 0}
+
+/* Mini-Game Task Styles */
+.wire-board{display:flex;justify-content:space-between;padding:14px;background:#0a121d;border-radius:12px;border:2px solid #334e6b;position:relative;height:210px}
+.wire-col{display:flex;flex-direction:column;justify-content:space-around;z-index:2}
+.wire-node{width:34px;height:22px;border-radius:6px;border:2px solid #fff6;cursor:pointer;transition:transform .1s}
+.wire-node.active{transform:scale(1.18);box-shadow:0 0 12px #fff}
+.keypad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:220px;margin:12px auto}
+.keypad-btn{padding:14px;font-size:18px;font-weight:800;border-radius:10px;background:#1c324a;border:1px solid #45698f;color:#fff;cursor:pointer}
+.keypad-btn:active{background:#2d5075}
+.toast{
+  position:absolute;top:64px;left:50%;transform:translateX(-50%);background:#102238ee;
+  border:1px solid #5de3e8;color:#fff;padding:7px 16px;border-radius:999px;font-size:13px;
+  font-weight:700;z-index:60;pointer-events:none;opacity:0;transition:opacity .2s;
+}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="rotateOverlay">
+  <div class="phone-icon">📱</div>
+  <h2 style="margin:0;color:#5de3e8;letter-spacing:2px">LANDSCAPE MODE ONLY</h2>
+  <p style="margin:0;color:#b8d0e8;max-width:300px;font-size:14px">Rotate your device horizontally to play SPACE MATES.</p>
+  <button class="ui-btn primary" id="forceLandscapeBtn">Switch to Landscape Fullscreen</button>
+</div>
+<div id="app">
+  <div id="gameContainer">
+    <canvas id="game"></canvas>
+
+    <!-- Top HUD -->
+    <div id="topHud">
+      <div class="hud-left">
+        <div class="task-bar-wrap">
+          <div class="task-bar-fill" id="taskBarFill"></div>
+          <div class="task-bar-label">
+            <span>TOTAL TASKS COMPLETED</span>
+            <span id="taskBarPct">0%</span>
+          </div>
+        </div>
+        <div class="hud-pills">
+          <span class="pill room" id="hudRoom">SOLO / LOBBY</span>
+          <span class="pill" id="hudRole">Crewmate</span>
+          <span class="pill" id="hudLoc">Cafeteria</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <button class="info-btn" id="openLobbyBtn">Lobby / Online</button>
+        <button class="icon-btn" id="mapBtn" title="Toggle Map (M)">🗺️</button>
+        <button class="icon-btn" id="muteBtn" title="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- Floating Task List -->
+    <div id="taskChecklist">
+      <h4>Tasks</h4>
+      <div id="taskItems"></div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div id="bottomHud">
+      <div id="joystickZone">
+        <div id="joystickBase"><div id="joystickKnob"></div></div>
+      </div>
+
+      <div class="action-cluster">
+        <button class="act-btn use-btn disabled" id="btnUse">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>USE</span>
+        </button>
+        <button class="act-btn report-btn disabled" id="btnReport">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+          <span>REPORT</span>
+        </button>
+        <button class="act-btn disabled" id="btnVent" style="display:none;border-color:#90caf9;background:#162d47e0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 12h10M7 15h10"/></svg>
+          <span>VENT</span>
+        </button>
+        <button class="act-btn kill-btn disabled" id="btnKill" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/></svg>
+          <span>KILL</span>
+          <div class="cd-badge" id="killCdBadge" style="display:none">16</div>
+        </button>
+        <button class="act-btn sabotage-btn" id="btnSabotage" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <span>SABOTAGE</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Dramatic Event Banner -->
+    <div id="eventBanner">
+      <h1 id="bannerTitle">EMERGENCY MEETING</h1>
+      <p id="bannerSub">Discuss and vote out the Impostor!</p>
+    </div>
+
+    <!-- Lobby / Multiplayer Modal -->
+    <div class="modal-backdrop" id="lobbyModal">
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <h2>SPACE MATES — THE SKELD</h2>
+          <button class="close-x" id="closeLobbyBtn">✕</button>
+        </div>
+        <div class="row">
+          <input id="playerName" maxlength="12" placeholder="Your name" value="Crewmate">
+          <select id="playerColor">
+            <option value="#f37021">Orange</option>
+            <option value="#e53935">Red</option>
+            <option value="#1e88e5">Blue</option>
+            <option value="#43a047">Green</option>
+            <option value="#fdd835">Yellow</option>
+            <option value="#8e24aa">Purple</option>
+            <option value="#00acc1">Cyan</option>
+            <option value="#ec407a">Pink</option>
+            <option value="#e0e0e0">White</option>
+          </select>
+          <select id="playerHat">
+            <option value="ears">Fox Ears</option>
+            <option value="crown">Crown</option>
+            <option value="leaf">Sprout</option>
+            <option value="cap">Cap</option>
+            <option value="none">No Hat</option>
+          </select>
+          <select id="playerPet">
+            <option value="alien">Green Alien Pet</option>
+            <option value="mini">Mini Crewmate</option>
+            <option value="none">No Pet</option>
+          </select>
+        </div>
+
+        <div class="row">
+          <button class="ui-btn primary" id="playBotsBtn">Play Solo + AI Bots (Instant)</button>
+          <button class="ui-btn" id="playImpostorBotsBtn">Practice as Impostor</button>
+        </div>
+
+        <hr style="border-color:#233b56;margin:12px 0">
+        <div style="font-size:13px;font-weight:700;color:#9fc2e6;margin-bottom:4px">Online Multiplayer (PeerJS)</div>
+        <div class="row">
+          <button class="ui-btn" id="createRoomBtn">Create Online Room</button>
+          <button class="ui-btn secondary" id="copyCodeBtn">Copy Code</button>
+          <input id="roomCodeInput" maxlength="6" placeholder="ROOM CODE" style="max-width:140px;text-transform:uppercase">
+          <button class="ui-btn secondary" id="joinRoomBtn">Join</button>
+          <button class="ui-btn danger" id="leaveRoomBtn">Leave</button>
+        </div>
+        <div id="netStatus" style="font-size:12px;color:#91b0cf;margin-bottom:8px">Ready. Play instantly with AI Bots or create an online PeerJS room.</div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:13px;font-weight:700">Players (<span id="playerCount">1</span>)</span>
+          <button class="ui-btn primary" id="startOnlineBtn" disabled>Start Online Match</button>
+        </div>
+        <ul id="playersList"></ul>
+
+        <div id="chatlog"></div>
+        <div class="row">
+          <input id="chatInput" maxlength="100" placeholder="Chat with lobby...">
+          <button class="ui-btn secondary" id="sendChatBtn">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sabotage / Skeld Map Modal -->
+    <div class="modal-backdrop hidden" id="mapModal">
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <h2 id="mapModalTitle">THE SKELD — SHIP MAP</h2>
+          <button class="close-x" id="closeMapBtn">✕</button>
+        </div>
+        <div class="sab-map-box">
+          <canvas id="sabCanvas" width="760" height="428"></canvas>
+        </div>
+        <p id="mapModalHint" style="font-size:12px;color:#9ab6d4;margin:8px 0 0">Yellow markers show your remaining tasks. Impostors can click Reactor, O2, or Lights to sabotage!</p>
+      </div>
+    </div>
+
+    <!-- Voting Meeting Modal -->
+    <div class="modal-backdrop hidden" id="voteModal">
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <h2>WHO IS THE IMPOSTOR?</h2>
+          <span class="pill" id="voteTimerPill">45s</span>
+        </div>
+        <div class="vote-grid" id="voteGrid"></div>
+        <div id="voteChatLog" style="height:95px;overflow-y:auto;background:#07111e;border:1px solid #243b55;border-radius:10px;padding:8px;font-size:12px;margin-bottom:8px"></div>
+        <div class="row">
+          <input id="voteChatInput" maxlength="100" placeholder="Discuss in meeting...">
+          <button class="ui-btn secondary" id="voteSendChatBtn">Send</button>
+          <button class="ui-btn secondary" id="skipVoteBtn">Skip Vote</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Task Mini-Game Modal -->
+    <div class="modal-backdrop hidden" id="taskModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="taskModalTitle">Fix Wiring</h3>
+          <button class="close-x" id="closeTaskBtn">✕</button>
+        </div>
+        <div id="taskModalBody"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const canvas = $('game'), ctx = canvas.getContext('2d');
+  const sabCanvas = $('sabCanvas'), sctx = sabCanvas.getContext('2d');
+
+  // --- Sound Engine (Web Audio API) ---
+  let audioCtx = null, muted = false;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+  }
+  function playTone(freq, dur = 0.08, type = 'sine', vol = 0.08, slide = 0) {
+    if (muted || !audioCtx) return;
+    try {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+  const sfx = {
+    step: () => playTone(110 + Math.random()*25, 0.04, 'triangle', 0.03),
+    task: () => { playTone(523, 0.09, 'sine', 0.1); setTimeout(()=>playTone(659, 0.12, 'sine', 0.1), 80); setTimeout(()=>playTone(784, 0.16, 'sine', 0.1), 160); },
+    kill: () => { playTone(190, 0.18, 'sawtooth', 0.16, -130); },
+    meeting: () => { playTone(440, 0.22, 'square', 0.12); setTimeout(()=>playTone(587, 0.28, 'square', 0.12), 200); },
+    vent: () => { playTone(240, 0.14, 'triangle', 0.09, 140); },
+    click: () => playTone(480, 0.05, 'sine', 0.05)
+  };
+  $('muteBtn').onclick = () => { ensureAudio(); muted = !muted; $('muteBtn').textContent = muted ? '🔇' : '🔊'; };
+  async function tryLockLandscape() {
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        await screen.orientation.lock('landscape');
+      }
+    } catch {}
+  }
+  $('forceLandscapeBtn').onclick = () => { ensureAudio(); tryLockLandscape(); };
+
+  // --- Toast & Banner ---
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+  function showBanner(title, sub, color = '#ff5252', dur = 2200) {
+    $('bannerTitle').textContent = title; $('bannerTitle').style.color = color;
+    $('bannerSub').textContent = sub;
+    $('eventBanner').classList.add('show');
+    setTimeout(() => $('eventBanner').classList.remove('show'), dur);
+  }
+
+  // --- THE SKELD MAP DEFINITION (2400 x 1460 world units) ---
+  const WORLD_W = 2400, WORLD_H = 1460, CELL = 10;
+  const GRID_W = WORLD_W / CELL, GRID_H = WORLD_H / CELL;
+  const grid = new Uint8Array(GRID_W * GRID_H);
+
+  // Rooms & Corridors matching 1000436358.jpg & 1000436342.jpg - 1000436347.jpg
+  const ROOMS = [
+    { name: 'Cafeteria',      x: 920,  y: 120,  w: 440, h: 350, floor: '#3b4a56', tile: '#303e49', accent: '#485b6a' },
+    { name: 'Weapons',        x: 1580, y: 170,  w: 220, h: 210, floor: '#38464c', tile: '#2c393f', accent: '#4e636b' },
+    { name: 'O2',             x: 1470, y: 460,  w: 190, h: 160, floor: '#3c4940', tile: '#303c34', accent: '#4c5f52' },
+    { name: 'Navigation',     x: 1980, y: 450,  w: 240, h: 270, floor: '#383f4a', tile: '#2d333d', accent: '#4d5868' },
+    { name: 'Shields',        x: 1590, y: 890,  w: 230, h: 230, floor: '#4a463c', tile: '#3c3830', accent: '#645f50' },
+    { name: 'Communications', x: 1270, y: 1120, w: 230, h: 170, floor: '#3c454a', tile: '#2f373c', accent: '#525f66' },
+    { name: 'Storage',        x: 940,  y: 840,  w: 310, h: 400, floor: '#484d52', tile: '#3b4045', accent: '#626970' },
+    { name: 'Admin',          x: 1320, y: 650,  w: 260, h: 200, floor: '#583f49', tile: '#49333c', accent: '#72525f' },
+    { name: 'Electrical',     x: 610,  y: 690,  w: 250, h: 260, floor: '#4c4738', tile: '#3d392c', accent: '#665f4b' },
+    { name: 'Lower Engine',   x: 240,  y: 860,  w: 240, h: 250, floor: '#4d4640', tile: '#3e3833', accent: '#695f56' },
+    { name: 'Reactor',        x: 60,   y: 500,  w: 210, h: 310, floor: '#413e56', tile: '#343146', accent: '#585375' },
+    { name: 'Upper Engine',   x: 240,  y: 190,  w: 240, h: 250, floor: '#4d4640', tile: '#3e3833', accent: '#695f56' },
+    { name: 'Security',       x: 470,  y: 480,  w: 170, h: 200, floor: '#394947', tile: '#2d3b39', accent: '#4c625f' },
+    { name: 'MedBay',         x: 640,  y: 370,  w: 230, h: 220, floor: '#384c52', tile: '#2c3d42', accent: '#4b666e' }
+  ];
+
+  // Connecting hallways
+  const HALLS = [
+    // Upper Engine <-> Cafeteria & MedBay & Security
+    { x: 480,  y: 250, w: 440, h: 90 },
+    { x: 695,  y: 340, w: 80,  h: 40 },
+    // Left vertical spine: Upper Engine <-> Reactor <-> Lower Engine <-> Security
+    { x: 310,  y: 440, w: 85,  h: 420 },
+    { x: 270,  y: 610, w: 200, h: 80 },
+    // Cafeteria <-> Weapons
+    { x: 1360, y: 230, w: 220, h: 85 },
+    // Weapons <-> O2 <-> Navigation <-> Shields
+    { x: 1660, y: 380, w: 85,  h: 510 },
+    { x: 1620, y: 515, w: 360, h: 85 },
+    // Cafeteria <-> Storage <-> Admin
+    { x: 1090, y: 470, w: 90,  h: 370 },
+    { x: 1180, y: 710, w: 140, h: 85 },
+    // Storage <-> Electrical <-> Lower Engine
+    { x: 480,  y: 975, w: 460, h: 85 },
+    { x: 690,  y: 950, w: 85,  h: 60 },
+    // Storage <-> Communications <-> Shields
+    { x: 1250, y: 1030, w: 340, h: 80 },
+    { x: 1350, y: 1100, w: 85,  h: 40 }
+  ];
+
+  // Solid Obstacles (Tables, Engine Cores, Crates, Admin Table)
+  const OBSTACLES = [
+    // Cafeteria 5 blue tables
+    { x: 1110, y: 265, w: 60, h: 60, type: 'caf_center' },
+    { x: 985,  y: 185, w: 70, h: 52, type: 'table' },
+    { x: 1225, y: 185, w: 70, h: 52, type: 'table' },
+    { x: 985,  y: 350, w: 70, h: 52, type: 'table' },
+    { x: 1225, y: 350, w: 70, h: 52, type: 'table' },
+    // Upper & Lower Engine cores
+    { x: 255,  y: 230, w: 125, h: 165, type: 'engine' },
+    { x: 255,  y: 900, w: 125, h: 165, type: 'engine' },
+    // Storage crates
+    { x: 1035, y: 970, w: 110, h: 110, type: 'crates' },
+    // Admin central table
+    { x: 1390, y: 725, w: 125, h: 75,  type: 'admin_table' },
+    // Reactor core
+    { x: 75,   y: 575, w: 80,  h: 155, type: 'reactor' }
+  ];
+
+  // Vents (connected in groups for Impostors)
+  const VENTS = [
+    { id: 0, x: 1315, y: 160, group: 0, room: 'Cafeteria' },
+    { id: 1, x: 1525, y: 790, group: 0, room: 'Admin' },
+    { id: 2, x: 1625, y: 580, group: 0, room: 'O2' },
+    { id: 3, x: 430,  y: 410, group: 1, room: 'Upper Engine' },
+    { id: 4, x: 430,  y: 890, group: 1, room: 'Lower Engine' },
+    { id: 5, x: 115,  y: 530, group: 1, room: 'Reactor' },
+    { id: 6, x: 645,  y: 730, group: 2, room: 'Electrical' },
+    { id: 7, x: 675,  y: 415, group: 2, room: 'MedBay' },
+    { id: 8, x: 505,  y: 635, group: 2, room: 'Security' }
+  ];
+
+  // Interactive Task Stations
+  const TASK_STATIONS = [
+    { id: 'wires_elec',  name: 'Fix Wiring (Electrical)',   room: 'Electrical',   x: 745,  y: 720, type: 'wires' },
+    { id: 'wires_admin', name: 'Fix Wiring (Admin)',        room: 'Admin',        x: 1350, y: 675, type: 'wires' },
+    { id: 'card_admin',  name: 'Swipe Card (Admin)',        room: 'Admin',        x: 1455, y: 725, type: 'card' },
+    { id: 'o2_filter',   name: 'Clear O2 Filter',           room: 'O2',           x: 1565, y: 495, type: 'o2' },
+    { id: 'engine_up',   name: 'Align Upper Engine',        room: 'Upper Engine', x: 395,  y: 255, type: 'engine' },
+    { id: 'engine_low',  name: 'Align Lower Engine',        room: 'Lower Engine', x: 395,  y: 945, type: 'engine' },
+    { id: 'nav_chart',   name: 'Chart Course (Navigation)', room: 'Navigation',   x: 2150, y: 580, type: 'download' },
+    { id: 'med_scan',    name: 'Submit Scan (MedBay)',      room: 'MedBay',       x: 755,  y: 475, type: 'download' },
+    { id: 'fuel_stor',   name: 'Fuel Engines (Storage)',    room: 'Storage',      x: 1015, y: 1140,type: 'o2' },
+    { id: 'weapons_ast', name: 'Clear Asteroids (Weapons)', room: 'Weapons',      x: 1715, y: 265, type: 'keypad' }
+  ];
+
+  const EMERGENCY_BTN = { x: 1140, y: 295 };
+
+  // Build collision grid
+  function buildGrid() {
+    grid.fill(0);
+    const carve = (rx, ry, rw, rh, val) => {
+      const x0 = Math.max(0, Math.floor(rx / CELL));
+      const y0 = Math.max(0, Math.floor(ry / CELL));
+      const x1 = Math.min(GRID_W - 1, Math.floor((rx + rw) / CELL));
+      const y1 = Math.min(GRID_H - 1, Math.floor((ry + rh) / CELL));
+      for (let gy = y0; gy <= y1; gy++) {
+        for (let gx = x0; gx <= x1; gx++) grid[gy * GRID_W + gx] = val;
+      }
+    };
+    ROOMS.forEach(r => carve(r.x, r.y, r.w, r.h, 1));
+    HALLS.forEach(h => carve(h.x, h.y, h.w, h.h, 1));
+    OBSTACLES.forEach(o => carve(o.x, o.y, o.w, o.h, 0));
+  }
+  buildGrid();
+
+  function isWalkableCell(x, y) {
+    const gx = Math.floor(x / CELL), gy = Math.floor(y / CELL);
+    if (gx < 0 || gy < 0 || gx >= GRID_W || gy >= GRID_H) return false;
+    return grid[gy * GRID_W + gx] === 1;
+  }
+  function canStand(x, y, r = 15) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      if (!isWalkableCell(x + Math.cos(a) * r, y + Math.sin(a) * r)) return false;
+    }
+    return isWalkableCell(x, y);
+  }
+  function getRoomAt(x, y) {
+    for (const r of ROOMS) {
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r.name;
+    }
+    return 'Hallway';
+  }
+
+  // --- Game State ---
+  let mode = 'solo'; // 'solo' | 'online'
+  let peer = null, isHost = false, hostId = null, roomCode = '', myId = 'local';
+  let conns = {};
+  let gameState = {
+    phase: 'Lobby', // 'Lobby' | 'Playing' | 'Voting' | 'Ended'
+    players: {},
+    bodies: [],
+    votes: {},
+    sabotage: null, // null | 'lights' | 'reactor' | 'o2'
+    sabotageTimer: 0,
+    totalTasksGoal: 15,
+    totalTasksDone: 0,
+    winner: null
+  };
+  let myTasks = []; // assigned task station ids for local player
+  let killCooldown = 0;
+  let voteTimer = 45, voteInterval = null, myVote = null;
+  let inVent = false, currentVentId = null;
+  let camera = { x: 1140, y: 230 };
+  let keys = {}, joyVec = { x: 0, y: 0 }, stepAudioAcc = 0;
+
+  // --- Local Player Setup & Bots ---
+  function createPlayerObj(id, name, color, hat, pet, isBot = false) {
+    const angle = Math.random() * Math.PI * 2;
+    return {
+      id, name, color, hat: hat || 'none', pet: pet || 'none', isBot,
+      x: 1140 + Math.cos(angle) * 85,
+      y: 295 + Math.sin(angle) * 65,
+      vx: 0, vy: 0, dir: 1, walkPhase: 0,
+      petX: 1120, petY: 295,
+      role: 'Crewmate', alive: true, inVent: false,
+      tasksDone: 0, botTarget: null, botWait: 0
+    };
+  }
+
+  function assignLocalTasks() {
+    const shuffled = [...TASK_STATIONS].sort(() => Math.random() - 0.5);
+    myTasks = shuffled.slice(0, 5).map(t => ({ ...t, done: false }));
+    renderTaskList();
+  }
+
+  function renderTaskList() {
+    const box = $('taskItems');
+    box.innerHTML = '';
+    const me = gameState.players[myId];
+    if (me && me.role === 'Impostor') {
+      box.innerHTML = '<div style="color:#ff8f98;font-weight:700">Sabotage & eliminate the Crewmates. Blend in!</div>';
+      return;
+    }
+    myTasks.forEach(t => {
+      const div = document.createElement('div');
+      div.className = 't-item' + (t.done ? ' done' : '');
+      div.textContent = (t.done ? '✓ ' : '• ') + t.name;
+      box.appendChild(div);
+    });
+  }
+
+  function startSoloMatch(forceImpostor = false) {
+    ensureAudio();
+    mode = 'solo';
+    myId = 'player_local';
+    const name = $('playerName').value.trim() || 'Orange';
+    const color = $('playerColor').value;
+    const hat = $('playerHat').value;
+    const pet = $('playerPet').value;
+
+    gameState = {
+      phase: 'Playing',
+      players: {},
+      bodies: [],
+      votes: {},
+      sabotage: null,
+      sabotageTimer: 0,
+      totalTasksGoal: 18,
+      totalTasksDone: 0,
+      winner: null
+    };
+
+    const me = createPlayerObj(myId, name, color, hat, pet, false);
+    gameState.players[myId] = me;
+
+    const botPresets = [
+      { name: 'Red', color: '#e53935', hat: 'none', pet: 'mini' },
+      { name: 'Blue', color: '#1e88e5', hat: 'cap', pet: 'none' },
+      { name: 'Green', color: '#43a047', hat: 'leaf', pet: 'none' },
+      { name: 'Yellow', color: '#fdd835', hat: 'crown', pet: 'none' },
+      { name: 'Purple', color: '#8e24aa', hat: 'ears', pet: 'none' },
+      { name: 'Cyan', color: '#00acc1', hat: 'none', pet: 'alien' }
+    ];
+    botPresets.forEach((b, idx) => {
+      if (b.color === color) b.color = '#ec407a';
+      const id = 'bot_' + idx;
+      gameState.players[id] = createPlayerObj(id, b.name, b.color, b.hat, b.pet, true);
+    });
+
+    const allIds = Object.keys(gameState.players);
+    if (forceImpostor) {
+      me.role = 'Impostor';
+    } else {
+      const impId = allIds[Math.floor(Math.random() * allIds.length)];
+      gameState.players[impId].role = 'Impostor';
+    }
+
+    killCooldown = 10;
+    inVent = false;
+    assignLocalTasks();
+    $('lobbyModal').classList.add('hidden');
+    updateHud();
+    showBanner(me.role === 'Impostor' ? 'IMPOSTOR' : 'CREWMATE',
+      me.role === 'Impostor' ? 'Eliminate the crew without getting caught' : 'Finish your tasks or find the Impostor',
+      me.role === 'Impostor' ? '#ff5252' : '#5de3e8', 2600);
+    sfx.meeting();
+  }
+
+  $('playBotsBtn').onclick = () => startSoloMatch(false);
+  $('playImpostorBotsBtn').onclick = () => startSoloMatch(true);
+
+  // --- PeerJS Online Multiplayer ---
+  function logLobby(txt) {
+    const d = document.createElement('div'); d.textContent = txt;
+    $('chatlog').appendChild(d); $('chatlog').scrollTop = $('chatlog').scrollHeight;
+  }
+  function logVoteChat(txt) {
+    const d = document.createElement('div'); d.textContent = txt;
+    $('voteChatLog').appendChild(d); $('voteChatLog').scrollTop = $('voteChatLog').scrollHeight;
+  }
+  function genCode() { return Math.random().toString(36).slice(2, 8).toUpperCase(); }
+
+  function setupPeer(customId) {
+    return new Promise((resolve, reject) => {
+      if (typeof Peer === 'undefined') {
+        $('netStatus').textContent = 'PeerJS library unavailable; use Play Solo + AI Bots.';
+        return reject(new Error('No PeerJS'));
+      }
+      if (peer) try { peer.destroy(); } catch {}
+      peer = new Peer(customId || undefined);
+      peer.on('open', pid => { myId = pid; resolve(pid); });
+      peer.on('error', err => { $('netStatus').textContent = 'Connection error: ' + err.type; reject(err); });
+      peer.on('connection', c => { if (isHost) acceptPeerConn(c); });
+    });
+  }
+
+  function acceptPeerConn(c) {
+    conns[c.peer] = c;
+    c.on('open', () => c.send({ type: 'welcome', state: gameState }));
+    c.on('data', d => handleHostMsg(c.peer, d));
+    c.on('close', () => {
+      delete conns[c.peer];
+      delete gameState.players[c.peer];
+      broadcastState();
+    });
+  }
+
+  function broadcastState() {
+    if (!isHost) return;
+    Object.values(conns).forEach(c => { if (c.open) c.send({ type: 'state', state: gameState }); });
+    renderLobbyPlayers();
+    updateHud();
+  }
+
+  function sendToHost(msg) {
+    if (mode !== 'online') return;
+    if (isHost) handleHostMsg(myId, msg);
+    else if (conns[hostId] && conns[hostId].open) conns[hostId].send(msg);
+  }
+
+  function handleHostMsg(pid, d) {
+    if (d.type === 'join') {
+      gameState.players[pid] = d.player;
+      logLobby(d.player.name + ' joined the room.');
+      broadcastState();
+    } else if (d.type === 'move' && gameState.players[pid]) {
+      const p = gameState.players[pid];
+      p.x = d.x; p.y = d.y; p.dir = d.dir; p.walkPhase = d.walkPhase; p.inVent = d.inVent;
+      broadcastState();
+    } else if (d.type === 'chat') {
+      const txt = (d.name || 'Player') + ': ' + d.text;
+      logLobby(txt); logVoteChat(txt);
+      Object.values(conns).forEach(c => c.open && c.send({ type: 'chat', text: txt }));
+    } else if (d.type === 'task') {
+      gameState.totalTasksDone++;
+      checkWinCondition();
+      broadcastState();
+    } else if (d.type === 'kill') {
+      const a = gameState.players[pid], b = gameState.players[d.target];
+      if (a && a.role === 'Impostor' && b && b.alive) {
+        b.alive = false;
+        gameState.bodies.push({ x: b.x, y: b.y, color: b.color, name: b.name });
+        checkWinCondition();
+        broadcastState();
+      }
+    } else if (d.type === 'sabotage') {
+      gameState.sabotage = d.kind;
+      broadcastState();
+    } else if (d.type === 'fix_sabotage') {
+      gameState.sabotage = null;
+      broadcastState();
+    } else if (d.type === 'meeting') {
+      triggerMeeting(d.caller, d.isBody);
+    } else if (d.type === 'vote') {
+      gameState.votes[pid] = d.target;
+      const aliveCount = Object.values(gameState.players).filter(p => p.alive).length;
+      if (Object.keys(gameState.votes).length >= aliveCount) resolveVotes();
+      else broadcastState();
+    }
+  }
+
+  $('createRoomBtn').onclick = async () => {
+    ensureAudio();
+    try {
+      isHost = true; mode = 'online'; roomCode = genCode();
+      hostId = 'spacemates-' + roomCode.toLowerCase();
+      await setupPeer(hostId);
+      gameState = { phase: 'Lobby', players: {}, bodies: [], votes: {}, sabotage: null, totalTasksGoal: 10, totalTasksDone: 0, winner: null };
+      const me = createPlayerObj(myId, $('playerName').value.trim() || 'Host', $('playerColor').value, $('playerHat').value, $('playerPet').value, false);
+      gameState.players[myId] = me;
+      $('netStatus').textContent = 'Room created! Share code: ' + roomCode;
+      $('hudRoom').textContent = 'ROOM ' + roomCode;
+      $('startOnlineBtn').disabled = false;
+      renderLobbyPlayers();
+    } catch { isHost = false; }
+  };
+
+  $('joinRoomBtn').onclick = async () => {
+    ensureAudio();
+    const code = $('roomCodeInput').value.trim().toUpperCase();
+    if (!code) return toast('Enter a 6-letter room code');
+    try {
+      isHost = false; mode = 'online'; roomCode = code;
+      await setupPeer();
+      hostId = 'spacemates-' + code.toLowerCase();
+      const c = peer.connect(hostId, { reliable: true });
+      conns[hostId] = c;
+      c.on('open', () => {
+        $('netStatus').textContent = 'Connected to room ' + roomCode;
+        $('hudRoom').textContent = 'ROOM ' + roomCode;
+      });
+      c.on('data', d => {
+        if (d.type === 'welcome') {
+          gameState = d.state;
+          const me = createPlayerObj(myId, $('playerName').value.trim() || 'Player', $('playerColor').value, $('playerHat').value, $('playerPet').value, false);
+          sendToHost({ type: 'join', player: me });
+          renderLobbyPlayers();
+        } else if (d.type === 'state') {
+          const prevPhase = gameState.phase;
+          gameState = d.state;
+          if (prevPhase !== 'Playing' && gameState.phase === 'Playing') {
+            assignLocalTasks();
+            $('lobbyModal').classList.add('hidden');
+            const me = gameState.players[myId];
+            showBanner(me?.role === 'Impostor' ? 'IMPOSTOR' : 'CREWMATE', 'Match Started!', me?.role === 'Impostor' ? '#ff5252' : '#5de3e8');
+          }
+          if (prevPhase !== 'Voting' && gameState.phase === 'Voting') openVoteModal();
+          if (prevPhase === 'Voting' && gameState.phase === 'Playing') $('voteModal').classList.add('hidden');
+          renderLobbyPlayers();
+          updateHud();
+        } else if (d.type === 'chat') {
+          logLobby(d.text); logVoteChat(d.text);
+        }
+      });
+    } catch {}
+  };
+
+    $('copyCodeBtn').onclick = () => {
+    if (!roomCode) return toast('Create a room first');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(roomCode).then(() => toast('Room code copied: ' + roomCode)).catch(() => fallbackCopy(roomCode));
+    } else {
+      fallbackCopy(roomCode);
+    }
+  };
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Room code copied: ' + text); }
+    catch { toast('Room code: ' + text); }
+    document.body.removeChild(ta);
+  }
+$('leaveRoomBtn').onclick = () => {
+    if (peer) try { peer.destroy(); } catch {}
+    peer = null; isHost = false; conns = {}; mode = 'solo';
+    $('netStatus').textContent = 'Left online room.';
+    $('hudRoom').textContent = 'SOLO / LOBBY';
+    $('startOnlineBtn').disabled = true;
+  };
+
+  $('startOnlineBtn').onclick = () => {
+    if (!isHost) return;
+    const arr = Object.values(gameState.players);
+    if (arr.length < 2) return toast('Need at least 2 players to start online');
+    arr.forEach(p => { p.role = 'Crewmate'; p.alive = true; p.tasksDone = 0; p.x = 1140 + (Math.random()-0.5)*100; p.y = 295 + (Math.random()-0.5)*70; });
+    arr[Math.floor(Math.random() * arr.length)].role = 'Impostor';
+    gameState.phase = 'Playing';
+    gameState.bodies = [];
+    gameState.totalTasksDone = 0;
+    gameState.totalTasksGoal = Math.max(5, (arr.length - 1) * 5);
+    assignLocalTasks();
+    $('lobbyModal').classList.add('hidden');
+    broadcastState();
+    const me = gameState.players[myId];
+    showBanner(me.role === 'Impostor' ? 'IMPOSTOR' : 'CREWMATE', 'Match Started!', me.role === 'Impostor' ? '#ff5252' : '#5de3e8');
+  };
+
+  function renderLobbyPlayers() {
+    const ul = $('playersList'); ul.innerHTML = '';
+    const arr = Object.values(gameState.players);
+    $('playerCount').textContent = arr.length;
+    arr.forEach(p => {
+      const li = document.createElement('li'); li.className = 'p-chip';
+      li.innerHTML = `<span class="p-dot" style="background:${p.color}"></span><span>${p.name}${p.isBot ? ' (Bot)' : ''}</span>`;
+      ul.appendChild(li);
+    });
+  }
+
+  $('sendChatBtn').onclick = () => {
+    const t = $('chatInput').value.trim(); if (!t) return;
+    const n = gameState.players[myId]?.name || $('playerName').value || 'Player';
+    if (mode === 'online') sendToHost({ type: 'chat', text: t, name: n });
+    else logLobby(n + ': ' + t);
+    $('chatInput').value = '';
+  };
+  $('chatInput').onkeydown = e => { if (e.key === 'Enter') $('sendChatBtn').click(); };
+
+  // --- Meetings & Voting ---
+  function triggerMeeting(callerName, isBody) {
+    if (gameState.phase !== 'Playing') return;
+    gameState.phase = 'Voting';
+    gameState.votes = {};
+    gameState.bodies = [];
+    sfx.meeting();
+    showBanner(isBody ? 'DEAD BODY REPORTED' : 'EMERGENCY MEETING', (callerName || 'Someone') + ' called a meeting!', '#ff8a65', 2200);
+    if (mode === 'online' && isHost) broadcastState();
+    setTimeout(() => openVoteModal(), 1600);
+  }
+
+  function openVoteModal() {
+    myVote = null;
+    $('voteModal').classList.remove('hidden');
+    renderVoteGrid();
+    voteTimer = 35;
+    $('voteTimerPill').textContent = voteTimer + 's';
+    clearInterval(voteInterval);
+    voteInterval = setInterval(() => {
+      voteTimer--;
+      $('voteTimerPill').textContent = voteTimer + 's';
+      if (voteTimer <= 0) {
+        clearInterval(voteInterval);
+        if (mode === 'solo' || isHost) resolveVotes();
+      }
+    }, 1000);
+  }
+
+  function renderVoteGrid() {
+    const gridEl = $('voteGrid'); gridEl.innerHTML = '';
+    const me = gameState.players[myId];
+    Object.values(gameState.players).forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'vote-card' + (!p.alive ? ' dead' : '') + (myVote === p.id ? ' selected' : '');
+      card.innerHTML = `<div style="display:flex;align-items:center;gap:8px">
+        <span class="p-dot" style="background:${p.color}"></span>
+        <strong>${p.name}</strong></div>
+        <span style="font-size:11px;color:#9bb5d1">${p.alive ? (myVote === p.id ? 'VOTED' : '') : 'DEAD'}</span>`;
+      if (p.alive && me && me.alive && !myVote) {
+        card.onclick = () => castVote(p.id);
+      }
+      gridEl.appendChild(card);
+    });
+  }
+
+  function castVote(targetId) {
+    myVote = targetId;
+    sfx.click();
+    renderVoteGrid();
+    if (mode === 'online') {
+      sendToHost({ type: 'vote', target: targetId });
+    } else {
+      gameState.votes[myId] = targetId;
+      // AI Bots cast votes after a short delay
+      setTimeout(() => {
+        const alive = Object.values(gameState.players).filter(p => p.alive);
+        alive.forEach(b => {
+          if (b.isBot && !gameState.votes[b.id]) {
+            if (Math.random() < 0.35) gameState.votes[b.id] = 'skip';
+            else gameState.votes[b.id] = alive[Math.floor(Math.random() * alive.length)].id;
+          }
+        });
+        resolveVotes();
+      }, 900);
+    }
+  }
+
+  $('skipVoteBtn').onclick = () => { if (!myVote) castVote('skip'); };
+  $('voteSendChatBtn').onclick = () => {
+    const t = $('voteChatInput').value.trim(); if (!t) return;
+    const n = gameState.players[myId]?.name || 'Player';
+    if (mode === 'online') sendToHost({ type: 'chat', text: t, name: n });
+    else logVoteChat(n + ': ' + t);
+    $('voteChatInput').value = '';
+  };
+
+  function resolveVotes() {
+    clearInterval(voteInterval);
+    $('voteModal').classList.add('hidden');
+    const counts = {};
+    Object.values(gameState.votes).forEach(v => counts[v] = (counts[v] || 0) + 1);
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    let ejectedMsg = 'No one was ejected (Skipped).';
+    if (sorted.length && sorted[0][0] !== 'skip') {
+      const isTie = sorted.length > 1 && sorted[0][1] === sorted[1][1];
+      if (!isTie && gameState.players[sorted[0][0]]) {
+        const ej = gameState.players[sorted[0][0]];
+        ej.alive = false;
+        ejectedMsg = `${ej.name} was ejected. (${ej.role})`;
+      } else if (isTie) {
+        ejectedMsg = 'Tie vote! No one was ejected.';
+      }
+    }
+    // Reset positions to Cafeteria
+    Object.values(gameState.players).forEach(p => {
+      p.inVent = false;
+      const a = Math.random() * Math.PI * 2;
+      p.x = 1140 + Math.cos(a) * 85; p.y = 295 + Math.sin(a) * 65;
+    });
+    inVent = false;
+    killCooldown = 12;
+    gameState.phase = 'Playing';
+    showBanner('EJECTION RESULT', ejectedMsg, '#ffe58a', 2600);
+    checkWinCondition();
+    if (mode === 'online' && isHost) broadcastState();
+  }
+
+  function checkWinCondition() {
+    const alive = Object.values(gameState.players).filter(p => p.alive);
+    const imps = alive.filter(p => p.role === 'Impostor');
+    const crews = alive.filter(p => p.role === 'Crewmate');
+    if (gameState.totalTasksDone >= gameState.totalTasksGoal || imps.length === 0) {
+      gameState.phase = 'Ended';
+      showBanner('CREWMATES WIN!', imps.length === 0 ? 'All Impostors ejected!' : 'All tasks completed!', '#49c958', 3600);
+    } else if (imps.length >= crews.length) {
+      gameState.phase = 'Ended';
+      showBanner('IMPOSTOR WINS!', 'Crewmates outnumbered!', '#ff5252', 3600);
+    }
+  }
+
+  // --- Interactive Task Mini-Games ---
+  function openTaskMiniGame(station) {
+    ensureAudio();
+    const modal = $('taskModal'), body = $('taskModalBody');
+    $('taskModalTitle').textContent = station.name;
+    body.innerHTML = '';
+    modal.classList.remove('hidden');
+
+    const complete = () => {
+      sfx.task();
+      modal.classList.add('hidden');
+      const found = myTasks.find(t => t.id === station.id);
+      if (found && !found.done) {
+        found.done = true;
+        renderTaskList();
+      }
+      if (mode === 'online') sendToHost({ type: 'task' });
+      else {
+        gameState.totalTasksDone++;
+        checkWinCondition();
+      }
+      if (gameState.sabotage && station.room === 'O2' || gameState.sabotage === 'lights') {
+        gameState.sabotage = null;
+      }
+      updateHud();
+      toast('Task Completed ✓');
+    };
+
+    if (station.type === 'wires') {
+      const colors = ['#e53935', '#1e88e5', '#fdd835', '#ec407a'];
+      const rightColors = [...colors].sort(() => Math.random() - 0.5);
+      let selectedLeft = null, matched = 0;
+      const board = document.createElement('div'); board.className = 'wire-board';
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('style', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none');
+      board.appendChild(svg);
+
+      const leftCol = document.createElement('div'); leftCol.className = 'wire-col';
+      const rightCol = document.createElement('div'); rightCol.className = 'wire-col';
+      colors.forEach((c, idx) => {
+        const n = document.createElement('div'); n.className = 'wire-node'; n.style.background = c;
+        n.onclick = () => {
+          sfx.click();
+          leftCol.querySelectorAll('.wire-node').forEach(x => x.classList.remove('active'));
+          n.classList.add('active'); selectedLeft = { color: c, idx, el: n };
+        };
+        leftCol.appendChild(n);
+      });
+      rightColors.forEach((c, idx) => {
+        const n = document.createElement('div'); n.className = 'wire-node'; n.style.background = c;
+        n.onclick = () => {
+          if (!selectedLeft) return;
+          if (selectedLeft.color === c) {
+            sfx.click();
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', '12%'); line.setAttribute('y1', (selectedLeft.idx * 25 + 13) + '%');
+            line.setAttribute('x2', '88%'); line.setAttribute('y2', (idx * 25 + 13) + '%');
+            line.setAttribute('stroke', c); line.setAttribute('stroke-width', '7'); line.setAttribute('stroke-linecap', 'round');
+            svg.appendChild(line);
+            selectedLeft.el.style.pointerEvents = 'none'; n.style.pointerEvents = 'none';
+            selectedLeft.el.classList.remove('active'); selectedLeft = null;
+            matched++;
+            if (matched === 4) setTimeout(complete, 300);
+          } else {
+            toast('Match the same wire color!');
+          }
+        };
+        rightCol.appendChild(n);
+      });
+      board.appendChild(leftCol); board.appendChild(rightCol);
+      body.appendChild(board);
+      const hint = document.createElement('p'); hint.textContent = 'Tap a left wire, then tap its matching color on the right.';
+      hint.style.cssText = 'font-size:12px;color:#9ab6d4;margin:8px 0 0';
+      body.appendChild(hint);
+    } else if (station.type === 'keypad') {
+      let nextNum = 1;
+      const nums = [1,2,3,4,5,6,7,8,9].sort(() => Math.random() - 0.5);
+      const gridEl = document.createElement('div'); gridEl.className = 'keypad-grid';
+      nums.forEach(num => {
+        const b = document.createElement('button'); b.className = 'keypad-btn'; b.textContent = num;
+        b.onclick = () => {
+          sfx.click();
+          if (num === nextNum) {
+            b.style.background = '#2e7d32'; b.disabled = true; nextNum++;
+            if (nextNum > 9) setTimeout(complete, 250);
+          } else {
+            toast('Tap numbers 1 to 9 in order!');
+          }
+        };
+        gridEl.appendChild(b);
+      });
+      body.appendChild(gridEl);
+    } else if (station.type === 'card' || station.type === 'engine') {
+      body.innerHTML = `<p style="font-size:13px;color:#bcd4ee">Slide the calibration bar to the green target zone:</p>
+        <input type="range" id="taskSlider" min="0" max="100" value="10" style="width:100%;margin:14px 0">
+        <div style="text-align:center;font-weight:800;color:#5de3e8" id="sliderVal">10% (Target: 75% - 85%)</div>`;
+      const sl = $('taskSlider');
+      sl.oninput = () => {
+        const v = Number(sl.value);
+        $('sliderVal').textContent = `${v}% (Target: 75% - 85%)`;
+        if (v >= 75 && v <= 85) setTimeout(complete, 220);
+      };
+    } else {
+      body.innerHTML = `<div style="text-align:center;padding:12px">
+        <div style="height:18px;background:#08121e;border:1px solid #35516e;border-radius:9px;overflow:hidden;margin-bottom:12px">
+          <div id="dlBar" style="height:100%;width:0%;background:linear-gradient(90deg,#1cb5e0,#49c958);transition:width .1s"></div>
+        </div>
+        <button class="ui-btn primary" id="startDlBtn">Hold / Tap to Upload Data</button>
+      </div>`;
+      $('startDlBtn').onclick = () => {
+        $('startDlBtn').disabled = true;
+        let pct = 0;
+        const iv = setInterval(() => {
+          pct += 10;
+          if ($('dlBar')) $('dlBar').style.width = pct + '%';
+          if (pct >= 100) { clearInterval(iv); complete(); }
+        }, 110);
+      };
+    }
+  }
+  $('closeTaskBtn').onclick = () => $('taskModal').classList.add('hidden');
+
+  // --- Sabotage & Map Modal (matches 1000436343.jpg) ---
+  function openMapModal(sabotageMode = false) {
+    $('mapModal').classList.remove('hidden');
+    $('mapModalTitle').textContent = sabotageMode ? 'SABOTAGE — SELECT SYSTEM' : 'THE SKELD — SHIP MAP';
+    $('mapModalHint').textContent = sabotageMode
+      ? 'Click Reactor, O2, or Electrical (Lights) to trigger a sabotage!'
+      : 'Yellow markers show your remaining tasks. White circle shows your current location.';
+    drawSkeldMapOverlay(sabotageMode);
+  }
+  $('mapBtn').onclick = () => openMapModal(false);
+  $('btnSabotage').onclick = () => openMapModal(true);
+  $('closeMapBtn').onclick = () => $('mapModal').classList.add('hidden');
+
+  const SAB_TARGETS = [
+    { kind: 'reactor', x: 165, y: 655, label: 'Reactor' },
+    { kind: 'lights',  x: 735, y: 820, label: 'Electrical' },
+    { kind: 'o2',      x: 1565, y: 540, label: 'O2' }
+  ];
+
+  function drawSkeldMapOverlay(sabotageMode) {
+    const W = sabCanvas.width, H = sabCanvas.height;
+    const sx = W / WORLD_W, sy = H / WORLD_H;
+    sctx.clearRect(0, 0, W, H);
+    sctx.fillStyle = '#060e18'; sctx.fillRect(0, 0, W, H);
+
+    // Hallways
+    sctx.fillStyle = sabotageMode ? 'rgba(220,70,70,0.45)' : 'rgba(90,145,180,0.45)';
+    HALLS.forEach(h => sctx.fillRect(h.x * sx, h.y * sy, h.w * sx, h.h * sy));
+
+    // Rooms
+    ROOMS.forEach(r => {
+      sctx.fillStyle = sabotageMode ? 'rgba(210,30,30,0.88)' : 'rgba(42,88,122,0.88)';
+      sctx.strokeStyle = '#ffffffcc'; sctx.lineWidth = 2;
+      sctx.fillRect(r.x * sx, r.y * sy, r.w * sx, r.h * sy);
+      sctx.strokeRect(r.x * sx, r.y * sy, r.w * sx, r.h * sy);
+      sctx.fillStyle = '#fff'; sctx.font = 'bold 11px system-ui'; sctx.textAlign = 'center';
+      sctx.fillText(r.name, (r.x + r.w / 2) * sx, (r.y + r.h / 2) * sy + 4);
+    });
+
+    // Tasks
+    myTasks.filter(t => !t.done).forEach(t => {
+      sctx.fillStyle = '#ffe58a';
+      sctx.beginPath(); sctx.arc(t.x * sx, t.y * sy, 7, 0, Math.PI * 2); sctx.fill();
+      sctx.fillStyle = '#000'; sctx.font = 'bold 10px system-ui';
+      sctx.fillText('!', t.x * sx, t.y * sy + 3.5);
+    });
+
+    // Sabotage icons
+    if (sabotageMode) {
+      SAB_TARGETS.forEach(st => {
+        sctx.fillStyle = '#242c36'; sctx.strokeStyle = '#fff'; sctx.lineWidth = 2;
+        sctx.beginPath(); sctx.arc(st.x * sx, st.y * sy, 15, 0, Math.PI * 2); sctx.fill(); sctx.stroke();
+        sctx.fillStyle = '#ff6b6b'; sctx.font = 'bold 11px system-ui';
+        sctx.fillText(st.kind === 'lights' ? '⚡' : st.kind === 'o2' ? 'O2' : '☢', st.x * sx, st.y * sy + 4);
+      });
+    }
+
+    // Local Player Pin
+    const me = gameState.players[myId];
+    if (me) {
+      sctx.fillStyle = me.color; sctx.strokeStyle = '#fff'; sctx.lineWidth = 2.5;
+      sctx.beginPath(); sctx.arc(me.x * sx, me.y * sy, 9, 0, Math.PI * 2); sctx.fill(); sctx.stroke();
+    }
+
+    sabCanvas.onclick = e => {
+      if (!sabotageMode) return;
+      const rect = sabCanvas.getBoundingClientRect();
+      const mx = ((e.clientX - rect.left) / rect.width) * WORLD_W;
+      const my = ((e.clientY - rect.top) / rect.height) * WORLD_H;
+      const hit = SAB_TARGETS.find(st => Math.hypot(st.x - mx, st.y - my) < 130);
+      if (hit) {
+        sfx.meeting();
+        if (mode === 'online') sendToHost({ type: 'sabotage', kind: hit.kind });
+        else gameState.sabotage = hit.kind;
+        $('mapModal').classList.add('hidden');
+        toast('Sabotage triggered: ' + hit.label + '!');
+      }
+    };
+  }
+
+  // --- Virtual Joystick & Keyboard Input ---
+  window.addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (e.key.toLowerCase() === 'm') openMapModal(false);
+    if (e.key.toLowerCase() === 'e' || e.key === ' ') $('btnUse').click();
+    if (e.key.toLowerCase() === 'r') $('btnReport').click();
+    if (e.key.toLowerCase() === 'q') $('btnKill').click();
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  const joyZone = $('joystickZone'), joyKnob = $('joystickKnob');
+  let joyActive = false, joyOrigin = { x: 62, y: 62 };
+  function handleJoyMove(clientX, clientY) {
+    const rect = joyZone.getBoundingClientRect();
+    const dx = clientX - (rect.left + joyOrigin.x);
+    const dy = clientY - (rect.top + joyOrigin.y);
+    const dist = Math.hypot(dx, dy);
+    const maxD = 38;
+    const clamped = Math.min(dist, maxD);
+    const ang = Math.atan2(dy, dx);
+    const kx = Math.cos(ang) * clamped, ky = Math.sin(ang) * clamped;
+    joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+    if (dist > 6) {
+      joyVec.x = Math.cos(ang) * (clamped / maxD);
+      joyVec.y = Math.sin(ang) * (clamped / maxD);
+    } else {
+      joyVec.x = 0; joyVec.y = 0;
+    }
+  }
+  function resetJoy() {
+    joyActive = false; joyVec.x = 0; joyVec.y = 0;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  }
+  joyZone.addEventListener('pointerdown', e => {
+    ensureAudio(); joyActive = true; joyZone.setPointerCapture(e.pointerId);
+    handleJoyMove(e.clientX, e.clientY);
+  });
+  joyZone.addEventListener('pointermove', e => { if (joyActive) handleJoyMove(e.clientX, e.clientY); });
+  joyZone.addEventListener('pointerup', resetJoy);
+  joyZone.addEventListener('pointercancel', resetJoy);
+
+  // --- Action Buttons ---
+  $('openLobbyBtn').onclick = () => $('lobbyModal').classList.remove('hidden');
+  $('closeLobbyBtn').onclick = () => $('lobbyModal').classList.add('hidden');
+
+  function getNearestInteractable() {
+    const me = gameState.players[myId];
+    if (!me) return {};
+    // 1. Dead body within 95px
+    const nearBody = gameState.bodies.find(b => Math.hypot(b.x - me.x, b.y - me.y) < 95);
+    // 2. Killable target within 95px
+    let nearTarget = null;
+    if (me.role === 'Impostor' && me.alive) {
+      nearTarget = Object.values(gameState.players)
+        .filter(p => p.id !== myId && p.alive && p.role !== 'Impostor' && !p.inVent)
+        .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+      if (nearTarget && Math.hypot(nearTarget.x - me.x, nearTarget.y - me.y) > 95) nearTarget = null;
+    }
+    // 3. Emergency button
+    const nearEmerg = Math.hypot(EMERGENCY_BTN.x - me.x, EMERGENCY_BTN.y - me.y) < 85;
+    // 4. Task station
+    const nearTask = TASK_STATIONS.find(t => Math.hypot(t.x - me.x, t.y - me.y) < 80);
+    // 5. Vent
+    const nearVent = VENTS.find(v => Math.hypot(v.x - me.x, v.y - me.y) < 65);
+    return { nearBody, nearTarget, nearEmerg, nearTask, nearVent };
+  }
+
+  $('btnUse').onclick = () => {
+    ensureAudio();
+    const me = gameState.players[myId];
+    if (!me || gameState.phase !== 'Playing') return;
+    const { nearEmerg, nearTask } = getNearestInteractable();
+    if (nearEmerg && me.alive) {
+      if (mode === 'online') sendToHost({ type: 'meeting', caller: me.name, isBody: false });
+      else triggerMeeting(me.name, false);
+    } else if (nearTask) {
+      openTaskMiniGame(nearTask);
+    }
+  };
+
+  $('btnReport').onclick = () => {
+    ensureAudio();
+    const me = gameState.players[myId];
+    if (!me || !me.alive || gameState.phase !== 'Playing') return;
+    const { nearBody } = getNearestInteractable();
+    if (nearBody) {
+      if (mode === 'online') sendToHost({ type: 'meeting', caller: me.name, isBody: true });
+      else triggerMeeting(me.name, true);
+    }
+  };
+
+  $('btnKill').onclick = () => {
+    ensureAudio();
+    const me = gameState.players[myId];
+    if (!me || !me.alive || me.role !== 'Impostor' || killCooldown > 0) return;
+    const { nearTarget } = getNearestInteractable();
+    if (nearTarget) {
+      sfx.kill();
+      killCooldown = 16;
+      me.x = nearTarget.x; me.y = nearTarget.y;
+      if (mode === 'online') sendToHost({ type: 'kill', target: nearTarget.id });
+      else {
+        nearTarget.alive = false;
+        gameState.bodies.push({ x: nearTarget.x, y: nearTarget.y, color: nearTarget.color, name: nearTarget.name });
+        checkWinCondition();
+      }
+    }
+  };
+
+  $('btnVent').onclick = () => {
+    ensureAudio();
+    const me = gameState.players[myId];
+    if (!me || !me.alive || me.role !== 'Impostor') return;
+    const { nearVent } = getNearestInteractable();
+    if (!inVent && nearVent) {
+      inVent = true; me.inVent = true; currentVentId = nearVent.id; sfx.vent();
+      toast('In Vent — tap Vent again to hop or move to exit');
+    } else if (inVent) {
+      const cur = VENTS.find(v => v.id === currentVentId);
+      const group = VENTS.filter(v => v.group === cur.group);
+      const next = group[(group.indexOf(cur) + 1) % group.length];
+      me.x = next.x; me.y = next.y; currentVentId = next.id;
+      inVent = false; me.inVent = false; sfx.vent();
+    }
+  };
+
+  function updateHud() {
+    const me = gameState.players[myId];
+    const pct = Math.min(100, Math.round((gameState.totalTasksDone / Math.max(1, gameState.totalTasksGoal)) * 100));
+    $('taskBarFill').style.width = pct + '%';
+    $('taskBarPct').textContent = pct + '%';
+
+    if (me) {
+      const roleEl = $('hudRole');
+      roleEl.textContent = me.alive ? me.role : `${me.role} (Ghost)`;
+      roleEl.className = 'pill ' + (me.role === 'Impostor' ? 'impostor' : 'crew');
+      $('hudLoc').textContent = getRoomAt(me.x, me.y);
+
+      const isImp = me.role === 'Impostor';
+      $('btnKill').style.display = isImp ? 'flex' : 'none';
+      $('btnSabotage').style.display = isImp ? 'flex' : 'none';
+      $('btnVent').style.display = isImp ? 'flex' : 'none';
+
+      const { nearBody, nearTarget, nearEmerg, nearTask, nearVent } = getNearestInteractable();
+      $('btnUse').classList.toggle('disabled', !nearEmerg && !nearTask);
+      $('btnUse').classList.toggle('ready', !!(nearEmerg || nearTask));
+      $('btnReport').classList.toggle('disabled', !nearBody || !me.alive);
+      $('btnReport').classList.toggle('ready', !!(nearBody && me.alive));
+      $('btnVent').classList.toggle('disabled', !nearVent && !inVent);
+      $('btnKill').classList.toggle('disabled', !nearTarget || killCooldown > 0);
+      $('btnKill').classList.toggle('ready', !!(nearTarget && killCooldown <= 0));
+
+      const cdBadge = $('killCdBadge');
+      if (killCooldown > 0) {
+        cdBadge.style.display = 'flex';
+        cdBadge.textContent = Math.ceil(killCooldown);
+      } else {
+        cdBadge.style.display = 'none';
+      }
+    }
+  }
+
+  // --- Simulation Step (Player + AI Bots) ---
+  let lastNetSend = 0;
+  function updateSimulation(dt) {
+    if (gameState.phase !== 'Playing') return;
+    if (killCooldown > 0) killCooldown = Math.max(0, killCooldown - dt);
+
+    const me = gameState.players[myId];
+    if (me && !inVent) {
+      let mx = joyVec.x, my = joyVec.y;
+      if (keys['w'] || keys['arrowup']) my -= 1;
+      if (keys['s'] || keys['arrowdown']) my += 1;
+      if (keys['a'] || keys['arrowleft']) mx -= 1;
+      if (keys['d'] || keys['arrowright']) mx += 1;
+      const len = Math.hypot(mx, my);
+      if (len > 0.05) {
+        if (len > 1) { mx /= len; my /= len; }
+        const speed = 225 * dt;
+        const nx = me.x + mx * speed, ny = me.y + my * speed;
+        if (!me.alive || canStand(nx, me.y)) me.x = Math.max(40, Math.min(WORLD_W - 40, nx));
+        if (!me.alive || canStand(me.x, ny)) me.y = Math.max(40, Math.min(WORLD_H - 40, ny));
+        if (Math.abs(mx) > 0.1) me.dir = mx >= 0 ? 1 : -1;
+        me.walkPhase += dt * 14;
+        stepAudioAcc += dt;
+        if (stepAudioAcc > 0.28) { stepAudioAcc = 0; if (me.alive) sfx.step(); }
+      } else {
+        me.walkPhase = 0;
+      }
+
+      // Smooth pet follow
+      const targetPetX = me.x - me.dir * 28, targetPetY = me.y + 12;
+      me.petX += (targetPetX - me.petX) * Math.min(1, dt * 7);
+      me.petY += (targetPetY - me.petY) * Math.min(1, dt * 7);
+
+      if (mode === 'online' && performance.now() - lastNetSend > 60) {
+        lastNetSend = performance.now();
+        sendToHost({ type: 'move', x: me.x, y: me.y, dir: me.dir, walkPhase: me.walkPhase, inVent });
+      }
+    }
+
+    // AI Bot Logic (Solo mode)
+    if (mode === 'solo') {
+      Object.values(gameState.players).forEach(b => {
+        if (!b.isBot || !b.alive) return;
+        if (!b.botTarget || Math.hypot(b.botTarget.x - b.x, b.botTarget.y - b.y) < 28) {
+          if (b.botWait > 0) {
+            b.botWait -= dt; b.walkPhase = 0; return;
+          }
+          // Pick a random task station or room center
+          const st = TASK_STATIONS[Math.floor(Math.random() * TASK_STATIONS.length)];
+          b.botTarget = { x: st.x + (Math.random()-0.5)*30, y: st.y + (Math.random()-0.5)*30 };
+          b.botWait = 1.5 + Math.random() * 2.5;
+          if (b.role === 'Crewmate' && Math.random() < 0.25) {
+            gameState.totalTasksDone = Math.min(gameState.totalTasksGoal - 1, gameState.totalTasksDone + 1);
+          }
+        } else {
+          const dx = b.botTarget.x - b.x, dy = b.botTarget.y - b.y;
+          const d = Math.hypot(dx, dy);
+          const sp = 140 * dt;
+          const nx = b.x + (dx / d) * sp, ny = b.y + (dy / d) * sp;
+          let moved = false;
+          if (canStand(nx, b.y)) { b.x = nx; moved = true; }
+          if (canStand(b.x, ny)) { b.y = ny; moved = true; }
+          if (!moved) b.botTarget = null;
+          b.dir = dx >= 0 ? 1 : -1;
+          b.walkPhase += dt * 11;
+        }
+        b.petX += (b.x - b.dir * 26 - b.petX) * Math.min(1, dt * 6);
+        b.petY += (b.y + 12 - b.petY) * Math.min(1, dt * 6);
+
+        // Bot Impostor occasional kill
+        if (b.role === 'Impostor' && killCooldown <= 0) {
+          const victim = Object.values(gameState.players).find(q => q.id !== b.id && q.alive && q.role === 'Crewmate' && Math.hypot(q.x - b.x, q.y - b.y) < 55);
+          if (victim && Math.random() < 0.04) {
+            victim.alive = false;
+            gameState.bodies.push({ x: victim.x, y: victim.y, color: victim.color, name: victim.name });
+            killCooldown = 18;
+            checkWinCondition();
+          }
+        }
+      });
+    }
+
+    // Smooth camera follow
+    if (me) {
+      camera.x += (me.x - camera.x) * Math.min(1, dt * 10);
+      camera.y += (me.y - camera.y) * Math.min(1, dt * 10);
+    }
+    updateHud();
+  }
+
+  // --- Rendering (High-Detail Skeld + Animated Characters + Raycasted Shadow) ---
+  function drawMapProps() {
+    // Draw Hallways first
+    HALLS.forEach(h => {
+      ctx.fillStyle = '#33404b';
+      ctx.fillRect(h.x, h.y, h.w, h.h);
+      // Corridor floor grating lines
+      ctx.strokeStyle = '#253039'; ctx.lineWidth = 2;
+      for (let x = h.x + 24; x < h.x + h.w; x += 36) {
+        ctx.beginPath(); ctx.moveTo(x, h.y); ctx.lineTo(x, h.y + h.h); ctx.stroke();
+      }
+      ctx.strokeStyle = '#121820'; ctx.lineWidth = 8;
+      ctx.strokeRect(h.x, h.y, h.w, h.h);
+    });
+
+    // Draw Rooms
+    ROOMS.forEach(r => {
+      ctx.fillStyle = r.floor;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+
+      // Subtle floor tiles (matches screenshots)
+      ctx.strokeStyle = r.tile; ctx.lineWidth = 2;
+      for (let x = r.x + 44; x < r.x + r.w; x += 44) {
+        ctx.beginPath(); ctx.moveTo(x, r.y); ctx.lineTo(x, r.y + r.h); ctx.stroke();
+      }
+      for (let y = r.y + 44; y < r.y + r.h; y += 44) {
+        ctx.beginPath(); ctx.moveTo(r.x, y); ctx.lineTo(r.x + r.w, y); ctx.stroke();
+      }
+
+      // Thick outer wall border
+      ctx.strokeStyle = '#10161e'; ctx.lineWidth = 10;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+      // Room label on floor
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(r.name.toUpperCase(), r.x + r.w / 2, r.y + 28);
+    });
+
+    // Re-carve hallway floors over room borders so doorways look open
+    HALLS.forEach(h => {
+      ctx.fillStyle = '#364450';
+      ctx.fillRect(h.x + 2, h.y + 2, h.w - 4, h.h - 4);
+      ctx.strokeStyle = '#475968'; ctx.lineWidth = 2;
+      ctx.strokeRect(h.x + 12, h.y + 12, Math.max(0, h.w - 24), Math.max(0, h.h - 24));
+    });
+
+    // Electrical Colorful Wires on Floor (matches 1000436345.jpg)
+    ctx.lineWidth = 3;
+    [['#e53935', 620, 710, 790, 760], ['#fdd835', 625, 920, 810, 840], ['#1e88e5', 790, 720, 840, 910]].forEach(w => {
+      ctx.strokeStyle = w[0];
+      ctx.beginPath(); ctx.moveTo(w[1], w[2]); ctx.quadraticCurveTo(w[1]+50, w[4], w[3], w[4]); ctx.stroke();
+    });
+
+    // Obstacles (Tables, Engine Cores, Crates, Admin Table)
+    OBSTACLES.forEach(o => {
+      if (o.type === 'table' || o.type === 'caf_center') {
+        ctx.fillStyle = '#4f86b5'; ctx.strokeStyle = '#1b2b3b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 24); ctx.fill(); ctx.stroke();
+        if (o.type === 'caf_center') {
+          ctx.fillStyle = '#d32f2f'; ctx.beginPath(); ctx.arc(o.x + o.w/2, o.y + o.h/2, 14, 0, Math.PI*2); ctx.fill();
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+        }
+      } else if (o.type === 'engine') {
+        // Red/bronze engine body + glowing cyan core (matches 1000436346.jpg)
+        ctx.fillStyle = '#8d4843'; ctx.strokeStyle = '#241818'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 18); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#48d1ff';
+        ctx.beginPath(); ctx.ellipse(o.x + o.w - 18, o.y + o.h/2, 16, 46, 0, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#d4a62a'; ctx.lineWidth = 4;
+        ctx.strokeRect(o.x - 4, o.y + o.h - 10, o.w + 14, 14);
+      } else if (o.type === 'crates') {
+        ctx.fillStyle = '#4a6b5d'; ctx.strokeStyle = '#1f2e28'; ctx.lineWidth = 4;
+        ctx.fillRect(o.x, o.y, o.w, o.h); ctx.strokeRect(o.x, o.y, o.w, o.h);
+        ctx.fillStyle = '#385448'; ctx.fillRect(o.x + 14, o.y + 14, o.w - 28, o.h - 28);
+      } else if (o.type === 'admin_table') {
+        // Green glowing map table (matches 1000436343.jpg)
+        ctx.fillStyle = '#53626e'; ctx.strokeStyle = '#1b2228'; ctx.lineWidth = 4;
+        ctx.fillRect(o.x, o.y, o.w, o.h); ctx.strokeRect(o.x, o.y, o.w, o.h);
+        ctx.fillStyle = '#1ebd65'; ctx.fillRect(o.x + 14, o.y + 12, o.w - 28, o.h - 24);
+      } else if (o.type === 'reactor') {
+        ctx.fillStyle = '#3d4c7a'; ctx.strokeStyle = '#1b2038'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#6be2ff'; ctx.beginPath(); ctx.arc(o.x + o.w/2, o.y + o.h/2, 24, 0, Math.PI*2); ctx.fill();
+      }
+    });
+
+    // Vents
+    VENTS.forEach(v => {
+      ctx.fillStyle = '#6c7a86'; ctx.strokeStyle = '#20262c'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(v.x - 16, v.y - 11, 32, 22, 4); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#2c343c'; ctx.lineWidth = 2;
+      for (let i = -8; i <= 8; i += 5) {
+        ctx.beginPath(); ctx.moveTo(v.x - 11, v.y + i); ctx.lineTo(v.x + 11, v.y + i); ctx.stroke();
+      }
+    });
+
+    // Task Station Highlight Glow
+    myTasks.filter(t => !t.done).forEach(t => {
+      const pulse = 0.55 + Math.sin(performance.now() / 220) * 0.35;
+      ctx.strokeStyle = `rgba(255, 229, 100, ${pulse})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(t.x, t.y, 18, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#ffe564'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('!', t.x, t.y + 5);
+    });
+  }
+
+  function drawCrewmate(p) {
+    if (p.inVent) return;
+    ctx.save();
+    if (!p.alive) ctx.globalAlpha = 0.42;
+
+    // Draw Pet behind player
+    if (p.pet && p.pet !== 'none' && p.alive) {
+      ctx.save();
+      ctx.translate(p.petX, p.petY);
+      if (p.pet === 'alien') {
+        ctx.fillStyle = '#3fe04b'; ctx.strokeStyle = '#0d260f'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(0, 0, 8, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -3, 3.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, -3, 1.5, 0, Math.PI*2); ctx.fill();
+      } else if (p.pet === 'mini') {
+        ctx.fillStyle = p.color; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(-7, -9, 14, 17, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#9be8f5'; ctx.beginPath(); ctx.ellipse(3, -3, 5, 3, 0, 0, Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    ctx.translate(p.x, p.y);
+    const bounce = p.walkPhase > 0 ? Math.abs(Math.sin(p.walkPhase)) * 3.5 : 0;
+    ctx.translate(0, -bounce);
+
+    // Shadow under feet
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(0, 21 + bounce, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.scale(p.dir, 1);
+
+    // Backpack
+    ctx.fillStyle = p.color; ctx.strokeStyle = '#0c1016'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.roundRect(-20, -8, 10, 22, 5); ctx.fill(); ctx.stroke();
+
+    // Animated Legs (when alive)
+    if (p.alive) {
+      const stride = p.walkPhase > 0 ? Math.sin(p.walkPhase) * 6 : 0;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.roundRect(-12 + stride, 10, 9, 12, 4); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(2 - stride, 10, 9, 12, 4); ctx.fill(); ctx.stroke();
+    }
+
+    // Main Bean Body
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.roundRect(-14, -18, 28, 32, 13); ctx.fill(); ctx.stroke();
+
+    // Visor
+    ctx.fillStyle = '#89e3f5';
+    ctx.beginPath(); ctx.ellipse(6, -6, 11, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffffaa';
+    ctx.beginPath(); ctx.ellipse(9, -8.5, 4.5, 2, -0.2, 0, Math.PI * 2); ctx.fill();
+
+    // Hats
+    if (p.hat === 'ears') {
+      ctx.fillStyle = '#4e342e'; ctx.strokeStyle = '#0c1016'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-10, -16); ctx.lineTo(-14, -29); ctx.lineTo(-2, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2, -18); ctx.lineTo(10, -29); ctx.lineTo(12, -16); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (p.hat === 'crown') {
+      ctx.fillStyle = '#ffd54f'; ctx.strokeStyle = '#0c1016'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-10, -17); ctx.lineTo(-12, -28); ctx.lineTo(-4, -22); ctx.lineTo(0, -30); ctx.lineTo(5, -22); ctx.lineTo(12, -28); ctx.lineTo(10, -17); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (p.hat === 'leaf') {
+      ctx.strokeStyle = '#2e7d32'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, -27); ctx.stroke();
+      ctx.fillStyle = '#66bb6a';
+      ctx.beginPath(); ctx.ellipse(6, -27, 7, 4, -0.3, 0, Math.PI*2); ctx.fill();
+    } else if (p.hat === 'cap') {
+      ctx.fillStyle = '#1e88e5'; ctx.strokeStyle = '#0c1016'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(-12, -24, 24, 9, 4); ctx.fill(); ctx.stroke();
+      ctx.fillRect(6, -19, 12, 4);
+    }
+
+    ctx.restore();
+
+    // Name Tag
+    ctx.save();
+    ctx.fillStyle = p.role === 'Impostor' && gameState.players[myId]?.role === 'Impostor' ? '#ff6b6b' : '#ffffff';
+    ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+    ctx.strokeText(p.name, p.x, p.y - 30);
+    ctx.fillText(p.name, p.x, p.y - 30);
+    ctx.restore();
+  }
+
+  function drawDeadBody(b) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.fillStyle = b.color; ctx.strokeStyle = '#0c1016'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 6, 16, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#b71c1c';
+    ctx.beginPath(); ctx.ellipse(-4, 2, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f5f5f5';
+    ctx.beginPath(); ctx.roundRect(-3, -10, 6, 14, 3); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2D Raycasted Visibility Shadow Cone (matches 1000436342.jpg - 1000436346.jpg)
+  function castVisionPolygon(ox, oy, maxDist) {
+    const rays = 110;
+    const pts = [];
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * Math.PI * 2;
+      const dx = Math.cos(a), dy = Math.sin(a);
+      let dist = maxDist;
+      for (let d = 12; d <= maxDist; d += 10) {
+        const rx = ox + dx * d, ry = oy + dy * d;
+        if (!isWalkableCell(rx, ry)) { dist = d; break; }
+      }
+      pts.push({ x: ox + dx * dist, y: oy + dy * dist });
+    }
+    return pts;
+  }
+
+  function renderFrame() {
+    const dpr = window.devicePixelRatio || 1;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (canvas.width !== Math.floor(cw * dpr) || canvas.height !== Math.floor(ch * dpr)) {
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#03070d';
+    ctx.fillRect(0, 0, cw, ch);
+
+    ctx.save();
+    ctx.translate(cw / 2 - camera.x, ch / 2 - camera.y);
+
+    drawMapProps();
+    gameState.bodies.forEach(drawDeadBody);
+    Object.values(gameState.players).forEach(drawCrewmate);
+
+    // Line-of-Sight Shadow Overlay (when playing and alive)
+    const me = gameState.players[myId];
+    if (me && me.alive && gameState.phase === 'Playing') {
+      const vDist = gameState.sabotage === 'lights' && me.role !== 'Impostor' ? 145 : 340;
+      const poly = castVisionPolygon(me.x, me.y, vDist);
+
+      ctx.save();
+      ctx.beginPath();
+      // Huge outer rect covering viewport
+      ctx.rect(camera.x - cw, camera.y - ch, cw * 2, ch * 2);
+      // Inner visibility polygon wound in reverse / evenodd
+      ctx.moveTo(poly[0].x, poly[0].y);
+      for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(4, 8, 15, 0.84)';
+      ctx.fill('evenodd');
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // Red Sabotage Pulse Vignette
+    if (gameState.sabotage === 'reactor' || gameState.sabotage === 'o2') {
+      const a = 0.14 + Math.sin(performance.now() / 180) * 0.1;
+      ctx.fillStyle = `rgba(220, 20, 20, ${a})`;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+  }
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    updateSimulation(dt);
+    renderFrame();
+    requestAnimationFrame(loop);
+  }
+
+  window.onload = () => {
+    // Initialize default lobby preview
+    const me = createPlayerObj(myId, 'Orange', '#f37021', 'ears', 'alien', false);
+    gameState.players[myId] = me;
+    assignLocalTasks();
+    renderLobbyPlayers();
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>

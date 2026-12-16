@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Backpack -->
+    <path
+        android:fillColor="#FF158A99"
+        android:pathData="M29,43 L37,43 C38.5,43 39.5,44 39.5,45.5 L39.5,69.5 C39.5,71 38.5,72 37,72 L29,72 C26.5,72 25,70 25,67.5 L25,47.5 C25,45 26.5,43 29,43 Z" />
+    <!-- Crewmate suit body + legs -->
+    <path
+        android:fillColor="#FF43D9E8"
+        android:pathData="M36,42 C36,30 44,23 55,23 C66,23 74,30 74,42 L74,77 C74,80.5 71.5,83 68,83 L63,83 C60,83 58,80.5 58,77 L58,71 L51,71 L51,77 C51,80.5 49,83 46,83 L41,83 C37.5,83 36,80.5 36,77 Z" />
+    <!-- Suit rim highlight -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M55,25 C46,25 40,30 39,38 C44,32 51,29 61,30 C66,30.5 70,33 72,37 C70.5,29 64,25 55,25 Z" />
+    <!-- Visor shadow frame -->
+    <path
+        android:fillColor="#FF0D283D"
+        android:pathData="M48,35 L71,35 C75,35 78,38 78,42 L78,48 C78,52 75,55 71,55 L48,55 C44,55 41,52 41,48 L41,42 C41,38 44,35 48,35 Z" />
+    <!-- Visor glass -->
+    <path
+        android:fillColor="#FFB9F3FC"
+        android:pathData="M49,37.5 L70,37.5 C73,37.5 75.5,39.8 75.5,42.5 L75.5,47.5 C75.5,50.2 73,52.5 70,52.5 L49,52.5 C46,52.5 43.5,50.2 43.5,47.5 L43.5,42.5 C43.5,39.8 46,37.5 49,37.5 Z" />
+    <!-- Visor specular glint -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M50,39.5 L66,39.5 C67.5,39.5 68.5,40.5 68.5,41.8 C68.5,43 67.5,44 66,44 L50,44 C48.5,44 47.5,43 47.5,41.8 C47.5,40.5 48.5,39.5 50,39.5 Z" />
+</vector>

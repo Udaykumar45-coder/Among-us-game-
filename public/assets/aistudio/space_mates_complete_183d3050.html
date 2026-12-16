@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SPACE MATES — Social Deduction</title>
+<style>
+:root{--bg:#08111f;--panel:#111f32;--line:#29415d;--cyan:#53e4e8;--pink:#ff6487;--gold:#ffd36b;--muted:#9db1c9}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#18324b,#07101c 60%);color:#eff8ff;font:15px system-ui,Arial;overflow:hidden}
+button,input{font:inherit}button{border:1px solid #47718c;background:#17324b;color:#fff;padding:11px 15px;border-radius:12px;font-weight:700;cursor:pointer}button:disabled{opacity:.35}
+button.primary{background:linear-gradient(135deg,#20bfc9,#1787a8);border:0;color:#061a27}button.danger{background:#9e2949;border-color:#e35b7d}button.gold{background:#9c7020;border-color:#e7bc58}
+input{background:#091827;color:white;border:1px solid #3a5872;border-radius:10px;padding:12px;min-width:0}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:1100px;margin:auto;padding:10px;gap:8px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 2px}
+.logo{font-size:22px;font-weight:1000;letter-spacing:2px;color:var(--cyan)}.logo small{display:block;font-size:9px;letter-spacing:3px;color:#b8c8d9}
+.pill{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:6px 10px;color:var(--muted)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:9px}
+#stage{position:relative;min-height:300px;border:1px solid #294760;border-radius:18px;overflow:hidden;background:#0a1927}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#side{display:flex;flex-direction:column;gap:8px;min-height:0}
+.panel{background:linear-gradient(160deg,#14263a,#0d1b2b);border:1px solid #2a435c;border-radius:15px;padding:11px}
+.panel h3{margin:0 0 8px;font-size:12px;letter-spacing:1.5px;color:#8fb4c9;text-transform:uppercase}
+#players{overflow:auto;max-height:180px}.player{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #20384d;font-size:13px}.dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #ffffff66}
+#feed{overflow:auto;min-height:50px;max-height:120px;color:#b8cbe0;font-size:12px;line-height:1.45}
+#tasks{height:8px;border-radius:9px;background:#233a4d;overflow:hidden;margin:6px 0}#taskfill{height:100%;width:0;background:linear-gradient(90deg,#2bd6bd,#d7e96b)}
+#actions{display:flex;gap:6px;flex-wrap:wrap}#actions button{flex:1;min-width:72px;padding:10px 6px;font-size:12px}
+#overlay{position:fixed;inset:0;background:#030914dd;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.modal{width:min(560px,100%);max-height:92dvh;overflow:auto;background:linear-gradient(145deg,#19314a,#0a1727);border:1px solid #47718c;border-radius:22px;padding:22px;box-shadow:0 20px 80px #000b}
+.modal h1{margin:0 0 5px;font-size:30px;letter-spacing:2px}.muted{color:var(--muted);font-size:13px}.row{display:flex;gap:8px;margin:10px 0}.row>*{flex:1}.hidden{display:none!important}
+#toast{position:fixed;top:65px;left:50%;transform:translateX(-50%);z-index:10;background:#193b50;border:1px solid #56cbd1;border-radius:30px;padding:10px 18px;display:none;text-align:center;max-width:90%}
+#meetingList{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vote{display:flex;align-items:center;gap:7px;justify-content:flex-start}
+#mobile{display:none;position:absolute;left:12px;bottom:12px;grid-template-columns:repeat(3,43px);grid-template-rows:repeat(2,43px);gap:4px}
+#mobile button{padding:0;background:#10283bbb;border-color:#5c849a;touch-action:none}
+#taskModal .taskbox{border:1px solid #3a5872;background:#091827;border-radius:12px;padding:15px;margin-top:12px}
+@media(max-width:720px){#app{padding:7px}main{grid-template-columns:1fr;grid-template-rows:minmax(250px,1fr) auto}#side{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto}#players{max-height:90px}#feed{max-height:90px}#mobile{display:grid}.panel{padding:8px}header .pill{font-size:10px}}
+</style></head>
+<body>
+<div id="app">
+<header><div class="logo">SPACE MATES <small>TRUST NO ONE · REPAIR THE SHIP</small></div><div class="pill" id="status">OFFLINE · CREATE OR JOIN</div></header>
+<main><section id="stage"><canvas id="game"></canvas><div id="mobile">
+<button data-dir="up">▲</button><span></span><button data-dir="right">▶</button>
+<button data-dir="left">◀</button><button data-dir="down">▼</button><span></span></div></section>
+<aside id="side">
+<div class="panel"><h3>Crew status</h3><div id="players"></div><div class="muted" id="role">Not in a match</div><div id="tasks"><div id="taskfill"></div></div><div class="muted" id="tasktext">Crew task progress</div></div>
+<div class="panel"><h3>Ship systems</h3><div id="actions"><button id="useBtn">USE / TASK</button><button id="reportBtn" class="gold">REPORT</button><button id="meetingBtn" class="danger">EMERGENCY</button><button id="ventBtn">VENT</button><button id="sabotageBtn">SABOTAGE</button><button id="killBtn" class="danger">KILL</button></div></div>
+<div class="panel"><h3>Mission log</h3><div id="feed">Create a room or join a friend's room. Move with WASD, arrow keys, or the on-screen pad.</div></div>
+<div class="panel"><h3>Controls</h3><div class="muted">Move: WASD / arrows<br>Use: E · Report: R · Emergency: Q<br>Impostor actions appear only for impostors.</div></div>
+</aside></main></div>
+<div id="toast"></div>
+<div id="overlay"><div class="modal" id="lobby">
+<h1>SPACE MATES</h1><div class="muted">A multiplayer social-deduction game. Finish tasks, find the impostor, and survive.</div>
+<div class="row"><input id="nick" maxlength="12" placeholder="Your nickname" value="Crewmate"><select id="color"><option value="#43d9e8">Cyan</option><option value="#ff657f">Coral</option><option value="#a58bff">Violet</option><option value="#ffd166">Yellow</option><option value="#7ee081">Lime</option><option value="#ff9f43">Orange</option><option value="#f1f5f9">White</option><option value="#e78bd5">Pink</option></select></div>
+<div class="row"><button class="primary" id="create">CREATE ROOM</button><button id="join">JOIN ROOM</button></div>
+<div class="row"><input id="room" placeholder="ROOM CODE" maxlength="8"><button id="copy">COPY CODE</button></div>
+<div class="muted" id="lobbyMsg">Host creates a room and shares the code. Start requires 4 players. Online connection uses peer-to-peer networking.</div>
+<div class="row"><button id="start" class="primary" disabled>START GAME (4+)</button><button id="leave">LEAVE ROOM</button></div>
+</div></div>
+<div id="meeting" class="hidden overlay" style="position:fixed;inset:0;background:#030914ed;z-index:7;align-items:center;justify-content:center;padding:15px"><div class="modal"><h1>EMERGENCY MEETING</h1><div id="meetingInfo" class="muted">Discuss and vote.</div><div id="meetingList"></div><div class="row"><button id="skipVote">SKIP VOTE</button><button id="finishVote" class="primary">SUBMIT VOTE</button></div><div class="muted" id="voteInfo"></div></div></div>
+<div id="taskModal" class="hidden" style="position:fixed;inset:0;background:#030914dd;z-index:8;align-items:center;justify-content:center;padding:15px"><div class="modal"><h1 id="taskTitle">SHIP TASK</h1><div class="muted" id="taskDesc">Complete the mini task.</div><div class="taskbox" id="taskBody"></div><div class="row"><button id="taskDone" class="primary">COMPLETE</button><button id="taskClose">CLOSE</button></div></div></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
+const W=1000,H=700, COLORS=['#43d9e8','#ff657f','#a58bff','#ffd166','#7ee081','#ff9f43','#f1f5f9','#e78bd5'];
+const rooms=[{name:'CAFETERIA',x:340,y:75,w:320,h:170},{name:'ENGINE',x:75,y:300,w:250,h:210},{name:'LAB',x:675,y:300,w:250,h:210},{name:'REACTOR',x:360,y:470,w:280,h:170},{name:'STORAGE',x:360,y:275,w:280,h:150}];
+const stations=[{x:430,y:130,n:'Upload Data',t:'upload'},{x:575,y:165,n:'Clean O2 Filter',t:'filter'},{x:170,y:365,n:'Fuel Engine',t:'fuel'},{x:250,y:460,n:'Calibrate Engine',t:'calibrate'},{x:750,y:360,n:'Align Telescope',t:'align'},{x:840,y:460,n:'Scan Samples',t:'scan'},{x:500,y:545,n:'Repair Reactor',t:'reactor'},{x:570,y:330,n:'Divert Power',t:'power'}];
+let peer=null,host=false,hostId='',conn=null,conns={},roomCode='',me=null,state=null,keys={},last=0,taskPick=null,votePick='skip',deadBodies=[],localTasks=[],toastTimer=null;
+const fresh=()=>({started:false,phase:'lobby',players:{},bodies:[],tasksDone:0,totalTasks:0,meeting:null,sabotage:null,gameOver:null,hostId:''});
+function msg(s){$('feed').innerHTML+=`<div>• ${escapeHtml(s)}</div>`;$('feed').scrollTop=$('feed').scrollHeight}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',2300)}
+function id(){return Math.random().toString(36).slice(2,10)}
+function send(c,data){try{if(c&&c.open)c.send(data)}catch(e){}}
+function broadcast(){if(!host)return;Object.values(conns).forEach(c=>send(c,{type:'state',state}))}
+function update(){if(host)broadcast();renderUI()}
+function peerSetup(pid){return new Promise((resolve,reject)=>{peer=new Peer(pid||undefined);peer.on('open',id=>resolve(id));peer.on('error',e=>reject(e));peer.on('connection',c=>{if(!host)return;c.on('open',()=>{conns[c.peer]=c;send(c,{type:'welcome',code:roomCode,hostId:peer.id});});c.on('data',d=>hostReceive(c,d));c.on('close',()=>{delete conns[c.peer];const p=Object.values(state.players).find(x=>x.peer===c.peer);if(p){delete state.players[p.id];update()}})});})}
+async function createRoom(){
+ const nick=$('nick').value.trim()||'Crewmate';roomCode=Math.random().toString(36).slice(2,7).toUpperCase();host=true;state=fresh();state.hostId='spacemates-'+roomCode.toLowerCase();
+ try{await peerSetup(state.hostId);me={id:id(),peer:peer.id,name:nick,color:$('color').value,x:490,y:350,alive:true,role:'crew',tasks:[],done:[],vent:false};state.players[me.id]=me;state.totalTasks=0;$('room').value=roomCode;$('status').textContent='ROOM '+roomCode;$('lobbyMsg').textContent='Room created. Share code '+roomCode+' with friends.';$('start').disabled=true;renderUI();msg('Room '+roomCode+' created. Waiting for crew.');}
+ catch(e){host=false;toast('Could not create room. Try again.');$('lobbyMsg').textContent='Connection error: '+e.message;}
+}
+async function joinRoom(){
+ const code=$('room').value.trim().toUpperCase(),nick=$('nick').value.trim()||'Crewmate';if(!code)return toast('Enter room code');
+ host=false;roomCode=code;try{await peerSetup();conn=peer.connect('spacemates-'+code.toLowerCase(),{reliable:true});conn.on('open',()=>{$('status').textContent='CONNECTING · '+code;msg('Connected to room host.');});conn.on('data',d=>{if(d.type==='welcome'){me={id:id(),peer:peer.id,name:nick,color:$('color').value,x:490,y:350,alive:true,role:'crew',tasks:[],done:[]};send(conn,{type:'join',player:me});$('overlay').classList.add('hidden');$('status').textContent='ROOM '+code;toast('Joined room!');}if(d.type==='state'){state=d.state;me=state.players[me?.id]||me;renderUI();if(state.phase==='meeting')showMeeting();if(state.gameOver)endGame(state.gameOver)}});conn.on('error',()=>toast('Could not connect. Check room code.'));conn.on('close',()=>toast('Host disconnected.'));}catch(e){toast('Connection failed: '+e.message)}
+}
+function hostReceive(c,d){if(d.type==='join'){let p=d.player;p.peer=c.peer;p.id=p.id||id();p.role='crew';p.alive=true;p.x=490+Math.random()*40;p.y=340+Math.random()*40;p.tasks=[];p.done=[];state.players[p.id]=p;update();msg(p.name+' joined.');}
+ if(d.type==='move'){let p=state.players[d.id];if(p&&p.alive){p.x=Math.max(35,Math.min(965,d.x));p.y=Math.max(35,Math.min(665,d.y));broadcast();}}
+ if(d.type==='action')actionHost(d.id,d.action,d.arg);
+ if(d.type==='vote'){if(state.meeting){state.meeting.votes[d.id]=d.vote;broadcast();}}
+}
+function request(action,arg){if(host)actionHost(me.id,action,arg);else send(conn,{type:'action',id:me.id,action,arg})}
+function moveRequest(){if(!me||!state||!me.alive||state.phase!=='playing')return;let dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0);if(!dx&&!dy)return;let d=Math.hypot(dx,dy);let x=Math.max(35,Math.min(965,me.x+dx/d*3.2)),y=Math.max(35,Math.min(665,me.y+dy/d*3.2));if(host){me.x=x;me.y=y}else send(conn,{type:'move',id:me.id,x,y})}
+function startGame(){if(!host||Object.keys(state.players).length<4)return toast('Need at least 4 players');let ids=Object.keys(state.players);ids.sort(()=>Math.random()-.5);ids.forEach((pid,i)=>{let p=state.players[pid];p.role=i===0?'impostor':'crew';p.alive=true;p.done=[];p.vent=false;p.x=490+(Math.random()-.5)*100;p.y=350+(Math.random()-.5)*100;p.tasks=p.role==='crew'?stations.sort(()=>Math.random()-.5).slice(0,4).map(s=>s.t):[]});state.totalTasks=ids.length-1;state.totalTasks*=4;state.tasksDone=0;state.phase='playing';state.started=true;state.bodies=[];state.meeting=null;state.sabotage=null;state.gameOver=null;$('overlay').classList.add('hidden');msg('Match started. Crewmates: finish tasks. Impostor: sabotage and eliminate.');update()}
+function actionHost(pid,act,arg){let p=state.players[pid];if(!p)return;
+ if(act==='task'){if(state.phase!=='playing'||!p.alive||p.role!=='crew')return;let s=stations.find(s=>s.t===arg);if(!s||Math.hypot(p.x-s.x,p.y-s.y)>85)return toast('Move closer to the station');if(p.done.includes(arg))return;p.done.push(arg);state.tasksDone++;msg(p.name+' completed a task.');checkWin();update()}
+ if(act==='kill'){if(p.role!=='impostor'||!p.alive||state.phase!=='playing')return;let target=Object.values(state.players).filter(q=>q.alive&&q.id!==pid&&Math.hypot(q.x-p.x,q.y-p.y)<75).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];if(!target)return toast('No crewmate nearby');target.alive=false;state.bodies.push({id:target.id,x:target.x,y:target.y});msg('A crewmate was eliminated.');checkWin();update()}
+ if(act==='report'){if(!p.alive||state.phase!=='playing')return;let body=state.bodies.find(b=>Math.hypot(p.x-b.x,p.y-b.y)<95);if(!body)return toast('No body nearby');callMeeting(pid,'body reported');}
+ if(act==='meeting'){if(!p.alive||state.phase!=='playing')return;let used=Object.values(state.players).some(q=>q.meetingUsed);if(used)return toast('Emergency meeting already used');p.meetingUsed=true;callMeeting(pid,'emergency button');}
+ if(act==='sabotage'){if(p.role!=='impostor'||!p.alive||state.phase!=='playing')return;state.sabotage=state.sabotage?'':arg||'Oxygen';msg('Sabotage: '+(state.sabotage||'cleared'));update()}
+ if(act==='vent'){if(p.role!=='impostor'||!p.alive||state.phase!=='playing')return;let near=stations.some(s=>Math.hypot(p.x-s.x,p.y-s.y)<55);if(!near)return toast('Move near a vent hatch');p.vent=!p.vent;toast(p.vent?'Entered vent':'Exited vent');update()}
+ if(act==='vote'&&state.meeting){state.meeting.votes[pid]=arg;update()}
+ if(act==='finishVote'&&state.meeting){finishMeeting()}
+}
+function callMeeting(pid,why){state.phase='meeting';state.meeting={by:pid,why,votes:{},time:Date.now()};state.bodies=[];showMeeting();update();msg('Meeting called: '+why)}
+function showMeeting(){if(!state||state.phase!=='meeting')return;$('meeting').classList.remove('hidden');$('meeting').style.display='flex';$('meetingInfo').textContent='Discuss who is suspicious, then vote. Your vote is private until submitted.';let html='';Object.values(state.players).forEach(p=>{if(!p.alive)return;html+=`<button class="vote" data-vote="${p.id}"><span class="dot" style="background:${p.color}"></span>${escapeHtml(p.name)}</button>`});$('meetingList').innerHTML=html;document.querySelectorAll('[data-vote]').forEach(b=>b.onclick=()=>{votePick=b.dataset.vote;document.querySelectorAll('[data-vote]').forEach(x=>x.style.outline='');b.style.outline='2px solid #53e4e8'});$('voteInfo').textContent='Votes submitted: '+Object.keys(state.meeting.votes).length}
+function submitVote(){if(!me||state.phase!=='meeting')return;request('vote',votePick);if(host)request('finishVote');else send(conn,{type:'action',id:me.id,action:'vote',arg:votePick});$('voteInfo').textContent='Vote submitted.'}
+function finishMeeting(){let votes=state.meeting.votes,counts={};Object.values(votes).forEach(v=>counts[v]=(counts[v]||0)+1);let sorted=Object.entries(counts).filter(x=>x[0]!=='skip').sort((a,b)=>b[1]-a[1]);let ejected=null;if(sorted.length&&(!counts.skip||sorted[0][1]>(counts.skip||0))&&(sorted.length===1||sorted[0][1]>sorted[1][1]))ejected=sorted[0][0];if(ejected&&state.players[ejected]){state.players[ejected].alive=false;msg(state.players[ejected].name+' was ejected.');}else msg('No one was ejected.');state.phase='playing';state.meeting=null;$('meeting').classList.add('hidden');checkWin();update()}
+function checkWin(){let ps=Object.values(state.players),imps=ps.filter(p=>p.alive&&p.role==='impostor').length,crew=ps.filter(p=>p.alive&&p.role==='crew').length;if(imps===0)state.gameOver='crew';else if(imps>=crew)state.gameOver='impostor';else if(state.tasksDone>=state.totalTasks&&state.totalTasks>0)state.gameOver='tasks';if(state.gameOver){state.phase='ended';broadcast();endGame(state.gameOver)}}
+function endGame(w){$('overlay').classList.remove('hidden');$('lobby').innerHTML=`<h1>${w==='impostor'?'IMPOSTOR WINS':'CREWMATES WIN'}</h1><p class="muted">${w==='tasks'?'All tasks completed.':w==='crew'?'The impostor was found.':'The impostor outnumbered the crew.'}</p><p>Room: <b>${roomCode}</b></p><button class="primary" onclick="location.reload()">PLAY AGAIN</button>`}
+function renderUI(){if(!state)return;let ps=Object.values(state.players);$('players').innerHTML=ps.map(p=>`<div class="player"><span class="dot" style="background:${p.color}"></span><span>${escapeHtml(p.name)} ${p.id===me?.id?'(YOU)':''}</span><span style="margin-left:auto;color:${p.alive?'#80e5b3':'#ff708b'}">${p.alive?'●':'GHOST'}</span></div>`).join('');let mine=me&&state.players[me.id];if(mine){me=mine;$('role').textContent='Your role: '+(mine.role==='impostor'?'IMPOSTOR':'CREWMATE')+(mine.alive?'':' · GHOST');$('taskfill').style.width=(state.totalTasks?state.tasksDone/state.totalTasks*100:0)+'%';$('tasktext').textContent=`Tasks ${state.tasksDone}/${state.totalTasks}`;$('killBtn').classList.toggle('hidden',mine.role!=='impostor');$('sabotageBtn').classList.toggle('hidden',mine.role!=='impostor');$('ventBtn').classList.toggle('hidden',mine.role!=='impostor');$('useBtn').disabled=!mine.alive||mine.role!=='crew';$('killBtn').disabled=!mine.alive;$('reportBtn').disabled=!mine.alive;$('meetingBtn').disabled=!mine.alive||mine.meetingUsed}
+ $('start').disabled=!host||ps.length<4;$('status').textContent=(state.phase||'lobby').toUpperCase()+' · '+roomCode;draw()}
+function draw(){if(!state)return;let dpr=devicePixelRatio||1,r=canvas.getBoundingClientRect();canvas.width=r.width*dpr;canvas.height=r.height*dpr;ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#0a1a29';ctx.fillRect(0,0,W,H);
+ // starfield
+ for(let i=0;i<100;i++){let x=(i*173)%W,y=(i*97)%H;ctx.fillStyle=i%4?'#33516a':'#7394a9';ctx.fillRect(x,y,2,2)}
+ rooms.forEach((r,i)=>{ctx.fillStyle=['#18384a','#1a3442','#273044','#263c4a','#1c3447'][i];ctx.strokeStyle='#4b7187';ctx.lineWidth=4;roundRect(r.x,r.y,r.w,r.h,20);ctx.fill();ctx.stroke();ctx.fillStyle='#91b3c5';ctx.font='bold 17px system-ui';ctx.fillText(r.name,r.x+14,r.y+27)});
+ stations.forEach(s=>{ctx.fillStyle='#f6c85f';ctx.beginPath();ctx.arc(s.x,s.y,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d9eaf4';ctx.font='12px system-ui';ctx.fillText(s.n,s.x+14,s.y+4)});
+ // vent hatches
+ [[150,330],[850,330],[500,550],[490,130]].forEach(([x,y])=>{ctx.fillStyle='#101820';ctx.strokeStyle='#8ba8b7';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x,y,17,10,0,0,Math.PI*2);ctx.fill();ctx.stroke()});
+ state.bodies.forEach(b=>{ctx.fillStyle='#ff4d72';ctx.beginPath();ctx.arc(b.x,b.y,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(b.x-4,b.y-2,8,4)});
+ Object.values(state.players).forEach(p=>{if(!p.alive)return;let x=p.x,y=p.y;ctx.save();ctx.translate(x,y);ctx.fillStyle=p.color;ctx.strokeStyle='#08111a';ctx.lineWidth=4;roundRect(-15,-18,30,39,12);ctx.fill();ctx.stroke();ctx.fillStyle='#b9e8f4';ctx.strokeStyle='#274b60';ctx.lineWidth=3;roundRect(-10,-13,22,12,7);ctx.fill();ctx.stroke();ctx.restore();ctx.fillStyle='#eaf7ff';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(p.name,x,y+34);});if(state.sabotage){ctx.fillStyle='#ff4d72';ctx.font='bold 25px system-ui';ctx.textAlign='center';ctx.fillText('SABOTAGE: '+state.sabotage,W/2,40)}
+ if(me&&state.players[me.id]?.alive){ctx.fillStyle='#53e4e8';ctx.font='13px system-ui';ctx.textAlign='left';ctx.fillText('WASD / ARROWS TO MOVE',18,25)}
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function nearestStation(){return stations.map(s=>({...s,dist:Math.hypot(me.x-s.x,me.y-s.y)})).sort((a,b)=>a.dist-b.dist)[0]}
+function openTask(){if(!me||!me.alive||me.role!=='crew')return;let s=nearestStation();if(s.dist>85)return toast('Move close to a glowing station');if(me.done.includes(s.t))return toast('Task already completed');taskPick=s;$('taskTitle').textContent=s.n.toUpperCase();$('taskDesc').textContent='Complete this ship maintenance task.';$('taskBody').innerHTML=s.t==='upload'?'<p>Upload the data packet to the ship network.</p><div style="height:12px;background:#28445a;border-radius:9px"><div id="miniFill" style="height:100%;width:0;background:#4bd7c5;border-radius:9px"></div></div>':s.t==='fuel'?'<p>Fuel the engine. Hold the charge button until full.</p><button id="fuelCharge">CHARGE FUEL</button><div id="fuelCount">0%</div>':'<p>Verify the system and confirm the maintenance sequence.</p><button id="verify">RUN DIAGNOSTIC</button><div id="diag">Waiting…</div>';$('taskModal').classList.remove('hidden');$('taskModal').style.display='flex';let n=0;let charge=$('fuelCharge');if(charge)charge.onclick=()=>{n=Math.min(100,n+25);$('fuelCount').textContent=n+'%';if(n>=100)toast('Fuel ready — press COMPLETE')};let verify=$('verify');if(verify)verify.onclick=()=>{$('diag').textContent='SYSTEM VERIFIED ✓';n=100};let fill=$('miniFill');if(fill){let t=0;let timer=setInterval(()=>{t+=20;fill.style.width=t+'%';if(t>=100)clearInterval(timer)},180)}}
+function closeTask(done){if(done&&taskPick){request('task',taskPick.t)}$('taskModal').classList.add('hidden')}
+$('create').onclick=createRoom;$('join').onclick=joinRoom;$('start').onclick=startGame;$('copy').onclick=()=>{if(roomCode)navigator.clipboard?.writeText(roomCode).then(()=>toast('Room code copied')).catch(()=>toast('Room code: '+roomCode));else toast('Create a room first')};$('leave').onclick=()=>location.reload();
+$('useBtn').onclick=openTask;$('taskDone').onclick=()=>closeTask(true);$('taskClose').onclick=()=>closeTask(false);$('reportBtn').onclick=()=>request('report');$('meetingBtn').onclick=()=>request('meeting');$('killBtn').onclick=()=>request('kill');$('ventBtn').onclick=()=>request('vent');$('sabotageBtn').onclick=()=>{let s=prompt('Sabotage type: Oxygen, Reactor, Lights');if(s)request('sabotage',s)};
+$('skipVote').onclick=()=>{votePick='skip';document.querySelectorAll('[data-vote]').forEach(x=>x.style.outline='')};$('finishVote').onclick=submitVote;
+document.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['w','arrowup'].includes(k))keys.up=true;if(['s','arrowdown'].includes(k))keys.down=true;if(['a','arrowleft'].includes(k))keys.left=true;if(['d','arrowright'].includes(k))keys.right=true;if(k==='e')openTask();if(k==='r')request('report');if(k==='q')request('meeting')});
+document.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(['w','arrowup'].includes(k))keys.up=false;if(['s','arrowdown'].includes(k))keys.down=false;if(['a','arrowleft'].includes(k))keys.left=false;if(['d','arrowright'].includes(k))keys.right=false});
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[d]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[d]=false))});
+function loop(t){if(t-last>28){moveRequest();last=t;draw()}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+})();
+</script></body></html>

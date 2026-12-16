@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Space Mates — The Skeld | Mobile Social Deduction Game</title>
+  <meta name="description" content="Space Mates — The Skeld is a mobile landscape social deduction game featuring 14 polygonal rooms, 8 interactive Skeld mini-games, raycasted 2D vision, AI crewmates, and sabotage mechanics." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <!-- Sticky Sci-Fi Navigation -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="#hero" class="brand">
+        <span class="brand-badge" aria-hidden="true"></span>
+        <span>SPACE MATES</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#map-explorer">Skeld Map</a>
+        <a href="#hangar">Hangar</a>
+        <a href="#tasks">Tasks</a>
+        <a href="#features">Features</a>
+      </nav>
+      <a href="#download" class="btn btn-cyan nav-cta">Android App</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section id="hero" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="pill-row">
+            <span class="pill pill-cyan">MOBILE LANDSCAPE EDITION</span>
+            <span class="pill pill-gold">14 SKELD ROOMS</span>
+          </div>
+          <h1>Uncover the Impostor Aboard <span class="text-cyan">The Skeld</span></h1>
+          <p class="lead">
+            Built exclusively for mobile landscape play. Complete 8 authentic hands-on ship tasks, monitor live Security Cameras and Admin Radar, call Emergency Meetings, or sabotage Reactor, Lights, and O2 before the crew escapes.
+          </p>
+          <div class="cta-row">
+            <a href="#map-explorer" class="btn btn-cyan">Explore Skeld Blueprint</a>
+            <a href="#hangar" class="btn btn-outline">Customize Crewmate</a>
+          </div>
+          <div class="hero-stats">
+            <div class="stat">
+              <strong>4–8</strong>
+              <span>Astronauts + AI</span>
+            </div>
+            <div class="stat">
+              <strong>8</strong>
+              <span>Interactive Tasks</span>
+            </div>
+            <div class="stat">
+              <strong>3</strong>
+              <span>Vent Networks</span>
+            </div>
+            <div class="stat">
+              <strong>2D</strong>
+              <span>Raycast Vision</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-showcase card">
+          <div class="showcase-hud-bar">
+            <div class="task-bar-track">
+              <div class="task-bar-fill"></div>
+              <span>TOTAL TASKS COMPLETED</span>
+            </div>
+            <span class="tasks-chip">TASKS 3/5</span>
+          </div>
+          <canvas id="heroCrewCanvas" width="460" height="290" aria-label="Animated Space Mates crewmates"></canvas>
+          <div class="showcase-caption">
+            <span class="dot-red"></span>
+            <span>There is 1 Impostor among us — trust no one in Electrical.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Skeld Blueprint Map -->
+    <section id="map-explorer" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">INTERACTIVE SHIP BLUEPRINT</span>
+            <h2>Explore All 14 Polygonal Rooms</h2>
+          </div>
+          <div class="map-mode-toggle" role="group" aria-label="Map view mode">
+            <button id="btnMapCrew" type="button" class="toggle-btn active">Crewmate Map</button>
+            <button id="btnMapSabotage" type="button" class="toggle-btn sabotage">Sabotage View</button>
+          </div>
+        </div>
+
+        <div class="map-grid">
+          <div class="card map-canvas-card">
+            <canvas id="skeldBlueprintCanvas" width="760" height="462" aria-label="Interactive Skeld Blueprint Map"></canvas>
+            <p class="map-hint">Tap any room on the blueprint to inspect tasks, vent links, and surveillance systems.</p>
+          </div>
+
+          <aside class="card room-inspector" id="roomInspector">
+            <div class="inspector-tag" id="roomRoleTag">CAFETERIA</div>
+            <h3 id="roomTitle">Cafeteria</h3>
+            <p id="roomDesc" class="room-desc">
+              Central spawn hub featuring 5 round dining tables with curved benches, the Emergency Meeting button, and an eastern vent connecting to Admin and O2.
+            </p>
+            <div class="inspector-meta">
+              <div class="meta-block">
+                <span class="meta-label">Tasks &amp; Consoles</span>
+                <ul id="roomTasksList" class="meta-list">
+                  <li>Emergency Meeting Button (1 per player)</li>
+                </ul>
+              </div>
+              <div class="meta-block">
+                <span class="meta-label">Vent &amp; Tactical Info</span>
+                <p id="roomVentInfo" class="meta-text">Vent Group A: Cafeteria ↔ Admin ↔ O2</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Interactive Hangar Customizer -->
+    <section id="hangar" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">MOBILE HANGAR</span>
+            <h2>Customize Your Astronaut</h2>
+          </div>
+        </div>
+
+        <div class="hangar-grid card">
+          <div class="hangar-preview">
+            <canvas id="hangarCanvas" width="280" height="260" aria-label="Crewmate customizer preview"></canvas>
+            <div class="preview-nameplate" id="previewNameLabel">Orange</div>
+          </div>
+
+          <div class="hangar-controls">
+            <div class="control-group">
+              <label for="crewNameInput">Astronaut Callsign</label>
+              <input id="crewNameInput" type="text" maxlength="12" value="Orange" placeholder="Enter nickname..." />
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">Suit Color (11)</span>
+              <div class="swatches" id="suitSwatches"></div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">Headgear</span>
+              <div class="chip-row" id="hatChips"></div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">Companion Pet</span>
+              <div class="chip-row" id="petChips"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 Authentic Tasks Section -->
+    <section id="tasks" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">HANDS-ON MINI-GAMES</span>
+            <h2>8 Interactive Skeld Tasks</h2>
+          </div>
+        </div>
+
+        <div class="tasks-grid">
+          <article class="card task-card">
+            <span class="task-room">ELECTRICAL · ADMIN</span>
+            <h3>Fix Wiring</h3>
+            <p>Drag or tap each colored wire terminal to restore power across matching left and right panels.</p>
+          </article>
+          <article class="card task-card">
+            <span class="task-room">ADMIN</span>
+            <h3>Swipe Card</h3>
+            <p>Pull your Skeld ID card from the wallet and swipe at the exact steady speed—not too fast or slow.</p>
+          </article>
+          <article class="card task-card">
+            <span class="task-room">WEAPONS · VISUAL</span>
+            <h3>Clear Asteroids</h3>
+            <p>Tap incoming space rocks on the green CRT turret reticle while firing live twin lasers outside the hull.</p>
+          </article>
+          <article class="card task-card">
+            <span class="task-room">MEDBAY · VISUAL</span>
+            <h3>Submit Bio-Scan</h3>
+            <p>Step onto the emerald MedBay pad as holographic green scan rings sweep your astronaut live on deck.</p>
+          </article>
+          <article class="card task-card">
+            <span class="task-room">O2</span>
+            <h3>Clean O2 Filter</h3>
+            <p>Drag autumn leaves into the swirling left vacuum chute to keep the ship's oxygen supply clear.</p>
+          </article>
+          <article class="card task-card">
+            <span class="task-room">UPPER &amp; LOWER ENGINE</span>
+            <h3>Align Engine Output</h3>
+            <p>Rotate the thruster nozzle slider until the engine locks flush onto the emerald 0° target centerline.</p>
+          </article>
+          <article class="card task-card">
+            <span class="task-room">STORAGE</span>
+            <h3>Fuel Engines</h3>
+            <p>Pump amber fuel into the heavy red jerrycan until tank telemetry hits 100% capacity.</p>
+          </article>
+          <article class="card task-card">
+            <span class="task-room">NAVIGATION</span>
+            <h3>Chart Course</h3>
+            <p>Guide the mini Skeld starship smoothly across all four dotted orbital waypoints.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features & Mobile Landscape Controls -->
+    <section id="features" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">BUILT FOR MOBILE</span>
+            <h2>Tactical Systems &amp; Cutscenes</h2>
+          </div>
+        </div>
+
+        <div class="features-grid">
+          <div class="card feature-card">
+            <div class="feature-icon cyan">◎</div>
+            <h3>2D Raycast Vision Cone</h3>
+            <p>Real-time obstacle and bulkhead line-of-sight shadows create tense corners and blind hallways—cut even sharper when Lights are sabotaged.</p>
+          </div>
+          <div class="card feature-card">
+            <div class="feature-icon gold">⌖</div>
+            <h3>Security Cams &amp; Admin Radar</h3>
+            <p>Watch 4 live hallway CCTV feeds from Security or check real-time room headcounts on the Admin green grid table.</p>
+          </div>
+          <div class="card feature-card">
+            <div class="feature-icon red">✕</div>
+            <h3>Tablet Voting &amp; Ejection</h3>
+            <p>Discuss clues in the metallic voting tablet ("Who Is The Impostor?"), skip or eject suspects, and watch animated space ejection sequences.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download / Android Info Section -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="card download-banner">
+          <div>
+            <span class="eyebrow">ANDROID MOBILE APP</span>
+            <h2>Play Space Mates in Fullscreen Landscape</h2>
+            <p>
+              Designed from the ground up for Android phones with a responsive golden touch joystick, stylized Skeld action badges, and offline AI bots—no account sign-in required.
+            </p>
+          </div>
+          <div class="download-actions">
+            <div class="android-spec-box">
+              <strong>Platform</strong>
+              <span>Android 7.0+ (Landscape)</span>
+            </div>
+            <div class="android-spec-box">
+              <strong>Package ID</strong>
+              <span>com.aistudio.spacemates.kxmvzp</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Space Mates — The Skeld</span>
+      <span>Mobile Social Deduction Experience</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

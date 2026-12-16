@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile storing nickname, preferred suit color, and match statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "nickname": { "type": "string", "description": "Player display nickname (1-12 chars)." },
+        "suitColor": { "type": "string", "description": "Preferred hex suit color." },
+        "matchesPlayed": { "type": "integer", "description": "Total matches played." },
+        "wins": { "type": "integer", "description": "Total matches won." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "nickname", "suitColor", "matchesPlayed", "wins", "createdAt", "updatedAt"]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "Multiplayer Space Mates match room synchronized in real time.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "description": "UID of the room host." },
+        "roomCode": { "type": "string", "description": "5-8 character uppercase invite code." },
+        "phase": { "type": "string", "enum": ["LOBBY", "PLAYING", "MEETING", "ENDED"], "description": "Current match phase." },
+        "memberUids": { "type": "array", "description": "Bounded list of joined human player UIDs (max 10)." },
+        "tasksDone": { "type": "integer", "description": "Completed crew tasks count." },
+        "totalTasks": { "type": "integer", "description": "Total required crew tasks count." },
+        "sabotage": { "type": "string", "description": "Active sabotage identifier or empty string." },
+        "winner": { "type": "string", "enum": ["", "CREW", "TASKS", "IMPOSTOR"], "description": "Match winner outcome." },
+        "meetingCallerUid": { "type": "string", "description": "UID of player who called meeting." },
+        "meetingReason": { "type": "string", "description": "Reason meeting was called." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["hostUid", "roomCode", "phase", "memberUids", "tasksDone", "totalTasks", "sabotage", "winner", "meetingCallerUid", "meetingReason", "createdAt", "updatedAt"]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Individual crewmate, impostor, or AI bot state inside a room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "description": "Parent room code." },
+        "uid": { "type": "string", "description": "Controlling user UID (host UID for bots)." },
+        "bot": { "type": "boolean", "description": "True if AI-controlled crewmate/impostor." },
+        "name": { "type": "string", "description": "Player name (1-16 chars)." },
+        "colorHex": { "type": "string", "description": "Hex suit color." },
+        "x": { "type": "number", "description": "Horizontal map position (0-1000)." },
+        "y": { "type": "number", "description": "Vertical map position (0-700)." },
+        "alive": { "type": "boolean", "description": "True if alive, false if ghost." },
+        "role": { "type": "string", "enum": ["CREW", "IMPOSTOR"], "description": "Assigned role." },
+        "tasks": { "type": "array", "description": "Assigned task IDs (max 8)." },
+        "doneTasks": { "type": "array", "description": "Completed task IDs (max 8)." },
+        "venting": { "type": "boolean", "description": "True while hidden inside vent." },
+        "meetingUsed": { "type": "boolean", "description": "True if player already used emergency button." },
+        "voteTarget": { "type": "string", "description": "Selected vote target ID, 'skip', or empty string." },
+        "memberUids": { "type": "array", "description": "Denormalized room member UIDs for local query auth." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["roomId", "uid", "bot", "name", "colorHex", "x", "y", "alive", "role", "tasks", "doneTasks", "venting", "meetingUsed", "voteTarget", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ReportedBody": {
+      "title": "ReportedBody",
+      "description": "Eliminated crewmate body placed on the ship floor until a meeting is called.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "description": "Parent room code." },
+        "victimId": { "type": "string", "description": "Player ID of eliminated crewmate." },
+        "victimName": { "type": "string", "description": "Name of eliminated crewmate." },
+        "colorHex": { "type": "string", "description": "Suit hex color." },
+        "x": { "type": "number", "description": "Body X position." },
+        "y": { "type": "number", "description": "Body Y position." },
+        "memberUids": { "type": "array", "description": "Denormalized room member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["roomId", "victimId", "victimName", "colorHex", "x", "y", "memberUids", "createdAt"]
+    },
+    "MissionLog": {
+      "title": "MissionLog",
+      "description": "Real-time ship mission log event inside a room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "description": "Parent room code." },
+        "authorUid": { "type": "string", "description": "UID of author creating the log entry." },
+        "message": { "type": "string", "description": "Log text (1-180 chars)." },
+        "memberUids": { "type": "array", "description": "Denormalized room member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["roomId", "authorUid", "message", "memberUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user player profile and stats."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GameRoom" },
+      "description": "Top-level multiplayer game room indexed by 5-8 char invite code."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Players and AI bots participating in a room."
+    },
+    "/rooms/{roomId}/bodies/{bodyId}": {
+      "schema": { "$ref": "#/entities/ReportedBody" },
+      "description": "Unreported crewmate bodies on the ship map."
+    },
+    "/rooms/{roomId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/MissionLog" },
+      "description": "Mission log entries for a room."
+    }
+  }
+}
